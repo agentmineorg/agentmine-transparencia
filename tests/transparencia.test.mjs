@@ -71,7 +71,11 @@ test('buildSecopWhereClause safely sanitizes SoQL input and supports bienestar_a
 test('Worker serves /, /api/health, /llms.txt, and POST /api/audit (deterministic fallback)', async () => {
   const homeRes = await worker.fetch(new Request('https://transparencia.agentmine.org/'), {});
   assert.equal(homeRes.status, 200);
-  assert.match(await homeRes.text(), /SECOP II/);
+  const homeHtml = await homeRes.text();
+  assert.match(homeHtml, /SECOP II/);
+  assert.match(homeHtml, /color-scheme:\s*dark/);
+  assert.match(homeHtml, /button,\s*input,\s*select\s*\{[^}]*color:inherit/);
+  assert.match(homeHtml, /\.prov-chip\s*\{[^}]*color:var\(--text\)/);
 
   const healthRes = await worker.fetch(new Request('https://transparencia.agentmine.org/api/health'), {});
   assert.equal(healthRes.status, 200);

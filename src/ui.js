@@ -10,6 +10,7 @@ export function renderTransparenciaHtml({ baseUrl = 'https://transparencia.agent
   <meta name="description" content="Portal ciudadano abierto y auditor IA en vivo sobre contratación pública oficial de SECOP II (datos.gov.co): Alcaldía de Popayán, bienestar animal, obras, salud y cualquier municipio de Colombia." />
   <style>
     :root {
+      color-scheme:dark;
       --bg:#070910; --surface:#0f1320; --surface-2:#161c2e; --border:rgba(255,255,255,0.09);
       --text:#f1f5f9; --muted:#94a3b8; --cyan:#25f4ee; --green:#10b981; --amber:#f59e0b; --rose:#fe2c55; --purple:#a78bfa;
     }
@@ -21,7 +22,7 @@ export function renderTransparenciaHtml({ baseUrl = 'https://transparencia.agent
       color:var(--text); min-height:100vh; line-height:1.5;
     }
     a { color:inherit; text-decoration:none; }
-    button, input, select { font-family:inherit; }
+    button, input, select { font-family:inherit; color:inherit; }
     .topbar { position:sticky; top:0; z-index:30; background:rgba(7,9,16,0.9); backdrop-filter:blur(14px); border-bottom:1px solid var(--border); }
     .topbar-inner { max-width:1180px; margin:0 auto; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
     .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:15.5px; letter-spacing:-0.02em; }
@@ -37,6 +38,8 @@ export function renderTransparenciaHtml({ baseUrl = 'https://transparencia.agent
     .controls { margin:18px 0 14px; background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:10px; }
     .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
     .input, .select { background:#090d18; border:1px solid var(--border); border-radius:10px; color:var(--text); padding:9px 12px; font-size:13px; }
+    .input::placeholder { color:var(--muted); opacity:0.85; }
+    .select option { background:#0f1320; color:var(--text); }
     .input { flex:1; min-width:200px; }
     .btn { padding:9px 14px; border-radius:10px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-weight:700; font-size:13px; cursor:pointer; }
     .btn:hover { border-color:var(--cyan); }
@@ -50,8 +53,10 @@ export function renderTransparenciaHtml({ baseUrl = 'https://transparencia.agent
     .kpi-sub { font-size:12px; color:var(--muted); }
     .top-provs { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:18px; }
     .prov-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
-    .prov-chip { font-size:12px; padding:5px 10px; border-radius:10px; background:var(--surface-2); border:1px solid var(--border); cursor:pointer; }
-    .prov-chip:hover { border-color:var(--cyan); }
+    .prov-chip { font-size:12px; padding:6px 10px; border-radius:10px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); cursor:pointer; text-align:left; line-height:1.35; transition:border-color 0.15s, background 0.15s; }
+    .prov-chip strong { color:var(--text); font-weight:700; }
+    .prov-chip .prov-meta { color:#cbd5e1; }
+    .prov-chip:hover, .prov-chip:focus-visible { border-color:var(--cyan); background:rgba(37,244,238,0.08); outline:none; }
     .list { display:flex; flex-direction:column; gap:12px; }
     .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; }
     .card.high { border-color:rgba(245,158,11,0.45); }
@@ -206,7 +211,7 @@ export function renderTransparenciaHtml({ baseUrl = 'https://transparencia.agent
           topWrap.style.display = 'block';
           chipsEl.innerHTML = s.top_providers.map((p) =>
             '<button type="button" class="prov-chip" data-prov="' + esc(p.provider) + '">' +
-            '<strong>' + esc(p.provider) + '</strong> · ' + p.count + 'x · ' + fmtCop(p.total_cop) +
+            '<strong>' + esc(p.provider) + '</strong> <span class="prov-meta">· ' + p.count + 'x · ' + fmtCop(p.total_cop) + '</span>' +
             '</button>'
           ).join('');
           chipsEl.querySelectorAll('[data-prov]').forEach((b) => {
