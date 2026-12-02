@@ -39,6 +39,7 @@ export function renderCivicHtml({
     lens: route.lens || 'all',
     q: route.q || '',
     sort: route.sort || 'date_desc',
+    period: route.period || '2026',
     design: route.design || '',
     displayPlace: route.displayPlace || 'Popayán',
     countryName: route.countryName || 'Colombia',
@@ -538,6 +539,377 @@ export function renderCivicHtml({
       border-radius: 999px;
       background: var(--surface);
     }
+
+    /* ===== Time Period Bar ===== */
+    .period-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-wrap: wrap;
+    }
+    body[data-design="gemini"] .period-bar,
+    body[data-design="reddit"] .period-bar {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin: 8px 0 0;
+    }
+    .period-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .period-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+    .period-btn {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid transparent;
+      transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .period-btn:hover { color: var(--text); border-color: var(--border); }
+    .period-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+    .period-scope-note {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* ===== Civic Intelligence Deck (Master Table + Timeline + Efficiency/OPS) ===== */
+    .intel-deck {
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    body[data-design="gemini"] .intel-deck {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin: 10px 0;
+      overflow: hidden;
+    }
+    body[data-design="reddit"] .intel-deck {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin: 10px 0;
+      overflow: hidden;
+    }
+    body[data-design="tiktok"] .intel-deck {
+      margin: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .intel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+      flex-wrap: wrap;
+    }
+    .intel-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .intel-tab {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      color: var(--muted);
+      transition: background-color 0.12s, color 0.12s;
+    }
+    .intel-tab:hover { color: var(--text); }
+    .intel-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+    .intel-collapse-btn {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--accent);
+      padding: 4px 8px;
+    }
+    .intel-body { padding: 10px 12px 12px; }
+    .intel-body.collapsed { display: none; }
+    .intel-pane { display: none; }
+    .intel-pane.active { display: block; }
+
+    /* Master Category Table */
+    .matrix-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      min-width: 440px;
+    }
+    .matrix-table th {
+      text-align: right;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .matrix-table th:first-child { text-align: left; }
+    .matrix-table td {
+      text-align: right;
+      padding: 8px 8px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .matrix-table td:first-child { text-align: left; font-weight: 700; }
+    .matrix-row { cursor: pointer; transition: background-color 0.12s; }
+    .matrix-row:hover { background: var(--hover); }
+    .matrix-row.active { background: var(--accent-soft); }
+    .matrix-row.active td:first-child { color: var(--accent); }
+    .matrix-sub { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+    .origin-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .origin-pill {
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .origin-pill span { color: var(--muted); }
+
+    /* Monthly Timeline Chart */
+    .tl-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .tl-legend-items { display: flex; gap: 12px; align-items: center; }
+    .tl-dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 4px; }
+    .tl-dot.contracted { background: var(--accent); }
+    .tl-dot.paid { background: var(--ok); }
+    .tl-chart {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(28px, 1fr);
+      gap: 6px;
+      align-items: end;
+      height: 126px;
+      padding: 8px 4px 2px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+    }
+    .tl-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+    .tl-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      width: 100%;
+      justify-content: center;
+      flex: 1;
+    }
+    .tl-bar {
+      width: 10px;
+      min-height: 2px;
+      border-radius: 3px 3px 0 0;
+      transition: height 0.2s ease;
+    }
+    .tl-bar.contracted { background: var(--accent); }
+    .tl-bar.paid { background: var(--ok); }
+    .tl-m { font-size: 10px; font-weight: 700; color: var(--muted); }
+    .tl-cnt { font-size: 9.5px; color: var(--muted); }
+
+    /* Efficiency, Buckets, OPS Thermometer & Foundation Comparator */
+    .eff-stack {
+      display: flex;
+      height: 12px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface-2);
+      margin: 6px 0 10px;
+    }
+    .eff-seg.mission { background: var(--ok); }
+    .eff-seg.capex { background: var(--accent); }
+    .eff-seg.admin_ops { background: var(--warn); }
+    .eff-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 520px) {
+      .eff-grid { grid-template-columns: 1fr; }
+    }
+    .eff-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .eff-card-title { font-size: 11px; font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .eff-card-val { font-size: 15px; font-weight: 800; color: var(--text); margin-top: 2px; }
+    .eff-card-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .ops-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .ops-box h4 {
+      margin: 0 0 6px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .ops-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .ops-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .ops-item-left { min-width: 0; }
+    .ops-item-name { font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
+    .ops-item-obj { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
+    .ops-item-rate { text-align: right; flex-shrink: 0; font-weight: 800; color: var(--text); }
+    .ops-item-mult { font-size: 10.5px; font-weight: 700; color: var(--warn); display: block; }
+
+    /* Foundation vs Government Interactive Comparator */
+    .cmp-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .cmp-box h4 { margin: 0 0 4px; font-size: 12px; font-weight: 800; color: var(--text); }
+    .cmp-desc { font-size: 11.5px; color: var(--muted); margin: 0 0 10px; }
+    .cmp-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 520px) {
+      .cmp-grid { grid-template-columns: 1fr; }
+    }
+    .cmp-col {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+    .cmp-col-title { font-size: 11.5px; font-weight: 800; color: var(--text); margin-bottom: 6px; }
+    .cmp-field { display: flex; flex-direction: column; gap: 3px; margin-bottom: 6px; }
+    .cmp-field label { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+    .cmp-field input {
+      width: 100%;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .cmp-result {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    /* Bucket & OPS badges on contract cards */
+    .bucket-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .bucket-pill.mission { border-color: var(--ok); color: var(--ok); }
+    .bucket-pill.capex { border-color: var(--accent); color: var(--accent); }
+    .bucket-pill.admin_ops { border-color: var(--warn); color: var(--warn); }
+    .ops-rate-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--warn-bg);
+      color: var(--warn);
+    }
+
+    /* Pagination / Load More */
+    .load-more-wrap {
+      padding: 14px 16px 24px;
+      text-align: center;
+      display: none;
+    }
+    .load-more-wrap.show { display: block; }
+    .load-more-meta { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .load-more-btn {
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      transition: border-color 0.12s, background-color 0.12s;
+    }
+    .load-more-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .load-more-btn:disabled { opacity: 0.5; cursor: wait; }
 
     /* ===== FEED LAYOUTS BY DESIGN ===== */
     .feed { display: flex; flex-direction: column; }
@@ -1142,10 +1514,45 @@ export function renderCivicHtml({
       </select>
     </div>
 
+    <div class="period-bar" id="period-bar">
+      <div class="period-group" role="group" aria-label="Time period">
+        <span class="period-label" id="period-label">Periodo</span>
+        <button type="button" class="period-btn active" data-period="2026">2026</button>
+        <button type="button" class="period-btn" data-period="2025">2025</button>
+        <button type="button" class="period-btn" data-period="2024">2024</button>
+        <button type="button" class="period-btn" data-period="last12m">12M</button>
+        <button type="button" class="period-btn" data-period="all">Todo</button>
+      </div>
+      <span class="period-scope-note" id="period-scope-note">Totales reales del periodo</span>
+    </div>
+
     <div class="active-filter-row" id="active-filter-row">
       <span id="active-filter-text"></span>
       <button type="button" class="clear-filter-btn" id="clear-filter-btn">Clear</button>
     </div>
+
+    <section class="intel-deck" id="intel-deck">
+      <div class="intel-head">
+        <div class="intel-tabs" role="tablist" aria-label="Civic analytics views">
+          <button type="button" class="intel-tab active" data-intel="matrix" id="intel-tab-matrix">Tabla Categorías</button>
+          <button type="button" class="intel-tab" data-intel="timeline" id="intel-tab-timeline">Tiempo (Meses)</button>
+          <button type="button" class="intel-tab" data-intel="efficiency" id="intel-tab-efficiency">Eficiencia y OPS</button>
+        </div>
+        <button type="button" class="intel-collapse-btn" id="intel-collapse-btn" aria-expanded="true">Ocultar ▴</button>
+      </div>
+      <div class="intel-body" id="intel-body">
+        <div class="intel-pane active" id="pane-matrix">
+          <div id="matrix-wrap"><div class="matrix-sub">Calculando totales reales por categoría…</div></div>
+          <div class="origin-strip" id="origin-strip" style="display:none;"></div>
+        </div>
+        <div class="intel-pane" id="pane-timeline">
+          <div id="timeline-wrap"><div class="matrix-sub">Cargando serie mensual…</div></div>
+        </div>
+        <div class="intel-pane" id="pane-efficiency">
+          <div id="efficiency-wrap"><div class="matrix-sub">Analizando distribución Misión vs. Gestión y honorarios OPS…</div></div>
+        </div>
+      </div>
+    </section>
 
     <section class="insights-bar" id="insights-bar">
       <button type="button" class="insights-summary" id="insights-toggle-btn" aria-expanded="false">
@@ -1154,13 +1561,13 @@ export function renderCivicHtml({
       </button>
       <div class="insights-drawer" id="insights-drawer">
         <div class="kpi-mini-grid">
-          <div class="kpi-mini"><div class="kpi-mini-label">Records</div><div class="kpi-mini-val tabular" id="kpi-count">—</div></div>
-          <div class="kpi-mini"><div class="kpi-mini-label">Total</div><div class="kpi-mini-val tabular" id="kpi-total">—</div></div>
-          <div class="kpi-mini"><div class="kpi-mini-label">Direct</div><div class="kpi-mini-val tabular" id="kpi-direct">—</div></div>
-          <div class="kpi-mini"><div class="kpi-mini-label">Priority</div><div class="kpi-mini-val tabular" id="kpi-priority">—</div></div>
+          <div class="kpi-mini"><div class="kpi-mini-label" id="kpi-lbl-count">Contratos reales</div><div class="kpi-mini-val tabular" id="kpi-count">—</div></div>
+          <div class="kpi-mini"><div class="kpi-mini-label" id="kpi-lbl-total">Contratado</div><div class="kpi-mini-val tabular" id="kpi-total">—</div></div>
+          <div class="kpi-mini"><div class="kpi-mini-label" id="kpi-lbl-paid">Pagado (%)</div><div class="kpi-mini-val tabular" id="kpi-paid">—</div></div>
+          <div class="kpi-mini"><div class="kpi-mini-label" id="kpi-lbl-direct">Directa</div><div class="kpi-mini-val tabular" id="kpi-direct">—</div></div>
         </div>
         <div id="top-provs-wrap" style="display:none;">
-          <div class="prov-heading">Top recipients in sample (tap to filter)</div>
+          <div class="prov-heading" id="prov-heading-lbl">Top contratistas en muestra visible (toca para filtrar)</div>
           <div class="prov-chips" id="prov-chips"></div>
         </div>
       </div>
@@ -1169,6 +1576,11 @@ export function renderCivicHtml({
     <section class="feed" id="feed" aria-live="polite">
       <div class="feed-state">Loading live public records…</div>
     </section>
+
+    <div class="load-more-wrap" id="load-more-wrap">
+      <div class="load-more-meta tabular" id="load-more-meta"></div>
+      <button type="button" class="load-more-btn" id="load-more-btn">Cargar 30 más</button>
+    </div>
   </main>
 
   <footer class="civic-footer">
@@ -1238,6 +1650,7 @@ export function renderCivicHtml({
       topic: INITIAL.topic || 'all',
       q: INITIAL.q || '',
       sort: INITIAL.sort || 'date_desc',
+      period: INITIAL.period || '2026',
       design: 'x',
       displayPlace: INITIAL.displayPlace || 'Popayán',
       countryName: INITIAL.countryName || 'Colombia',
@@ -1246,6 +1659,13 @@ export function renderCivicHtml({
       source: '',
       contracts: [],
       summary: {},
+      pagination: { limit: 30, offset: 0, returned: 0, total_records: 0, has_more: false },
+      timeline: [],
+      efficiency: null,
+      overview: null,
+      overviewKey: '',
+      intelTab: 'matrix',
+      intelOpen: true,
       audits: {},
     };
 
@@ -1258,6 +1678,10 @@ export function renderCivicHtml({
       down: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
     };
 
+    function isEs() {
+      return state.lang === 'es' || state.country === 'co';
+    }
+
     function esc(s) {
       return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
@@ -1269,14 +1693,30 @@ export function renderCivicHtml({
       return (words[0][0] + words[1][0]).toUpperCase();
     }
 
+    function fmtNum(n) {
+      return Math.round(Number(n) || 0).toLocaleString(isEs() ? 'es-CO' : 'en-US');
+    }
+
     function fmtMoney(n, currency) {
       const cur = currency || state.currency || 'COP';
       const num = Number(n) || 0;
-      if (num <= 0) return cur === 'COP' ? 'Sin monto' : 'Tender';
+      if (num <= 0) return cur === 'COP' ? '$0' : '$0';
+      if (num >= 1_000_000_000_000) return '$' + (num / 1_000_000_000_000).toFixed(2) + 'T ' + cur;
       if (num >= 1_000_000_000) return '$' + (num / 1_000_000_000).toFixed(2) + 'B ' + cur;
       if (num >= 1_000_000) return '$' + (num / 1_000_000).toFixed(1) + 'M ' + cur;
       if (num >= 1_000) return '$' + (num / 1_000).toFixed(1) + 'K ' + cur;
       return '$' + Math.round(num).toLocaleString(cur === 'COP' ? 'es-CO' : 'en-US') + ' ' + cur;
+    }
+
+    function fmtMoneyShort(n, currency) {
+      const cur = currency || state.currency || 'COP';
+      const num = Number(n) || 0;
+      if (num <= 0) return '$0';
+      if (num >= 1_000_000_000_000) return '$' + (num / 1_000_000_000_000).toFixed(2) + 'T';
+      if (num >= 1_000_000_000) return '$' + (num / 1_000_000_000).toFixed(2) + 'B';
+      if (num >= 1_000_000) return '$' + (num / 1_000_000).toFixed(1) + 'M';
+      if (num >= 1_000) return '$' + (num / 1_000).toFixed(0) + 'K';
+      return '$' + Math.round(num);
     }
 
     function toast(msg) {
@@ -1298,6 +1738,7 @@ export function renderCivicHtml({
       const params = new URLSearchParams();
       if (state.q) params.set('q', state.q);
       if (state.sort && state.sort !== 'date_desc') params.set('sort', state.sort);
+      if (state.period && state.period !== '2026') params.set('period', state.period);
       if (state.design && state.design !== 'x') params.set('design', state.design);
       const qs = params.toString();
       const nextUrl = path + (qs ? '?' + qs : '');
@@ -1403,8 +1844,8 @@ export function renderCivicHtml({
     }
 
     function updateTopicTabLabels() {
-      const isEs = state.lang === 'es' || state.country === 'co';
-      const labels = isEs
+      const es = isEs();
+      const labels = es
         ? { all: 'Todo', alcaldia: 'Alcaldía', 'bienestar-animal': 'Bienestar Animal', infrastructure: 'Obras', health: 'Salud y Ed.' }
         : { all: 'All', alcaldia: 'City / Agency', 'bienestar-animal': 'Animal Welfare', infrastructure: 'Infrastructure', health: 'Health & Ed' };
       document.querySelectorAll('#topic-tabs .tab-btn').forEach((btn) => {
@@ -1412,8 +1853,27 @@ export function renderCivicHtml({
         if (labels[t]) btn.textContent = labels[t];
         btn.classList.toggle('active', t === state.topic);
       });
+      document.querySelectorAll('#period-bar .period-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.period === state.period);
+        if (btn.dataset.period === 'all') btn.textContent = es ? 'Todo' : 'All';
+      });
+      document.getElementById('period-label').textContent = es ? 'Periodo' : 'Period';
+      document.getElementById('period-scope-note').textContent = es ? 'Totales reales del periodo' : 'Exact period totals';
+      document.getElementById('intel-tab-matrix').textContent = es ? 'Tabla Categorías' : 'Category Table';
+      document.getElementById('intel-tab-timeline').textContent = es ? 'Tiempo (Meses)' : 'Timeline (Months)';
+      document.getElementById('intel-tab-efficiency').textContent = es ? 'Eficiencia y OPS' : 'Efficiency & Staffing';
+      document.getElementById('intel-collapse-btn').textContent = state.intelOpen
+        ? (es ? 'Ocultar ▴' : 'Hide ▴')
+        : (es ? 'Mostrar ▾' : 'Show ▾');
+      document.getElementById('kpi-lbl-count').textContent = es ? 'Contratos reales' : 'Total records';
+      document.getElementById('kpi-lbl-total').textContent = es ? 'Contratado' : 'Contracted';
+      document.getElementById('kpi-lbl-paid').textContent = es ? 'Pagado (%)' : 'Paid (%)';
+      document.getElementById('kpi-lbl-direct').textContent = es ? 'Directa' : 'Direct';
+      document.getElementById('prov-heading-lbl').textContent = es
+        ? 'Top contratistas en muestra visible (toca para filtrar)'
+        : 'Top recipients in visible sample (tap to filter)';
       const input = document.getElementById('omni-input');
-      input.placeholder = isEs
+      input.placeholder = es
         ? 'Busca cualquier ciudad, país o tema (Popayán, Bogotá, Austin, obras…)'
         : 'Ask any city, country, or keyword (Austin, New York, Popayán, health…)';
     }
@@ -1423,7 +1883,7 @@ export function renderCivicHtml({
       const txt = document.getElementById('active-filter-text');
       if (state.q) {
         row.classList.add('show');
-        txt.textContent = 'Filtered by: "' + state.q + '"';
+        txt.textContent = (isEs() ? 'Filtrado por: "' : 'Filtered by: "') + state.q + '"';
       } else {
         row.classList.remove('show');
       }
@@ -1434,15 +1894,32 @@ export function renderCivicHtml({
       state.place = next.place || 'all';
       state.topic = next.topic || 'all';
       state.q = next.q ?? '';
+      if (next.period) state.period = next.period;
       if (next.displayPlace) state.displayPlace = next.displayPlace;
       state.audits = {};
+      state.overviewKey = '';
       document.getElementById('omni-input').value = state.q;
       document.getElementById('space-label').textContent = state.displayPlace;
       renderQuickPlaces();
       updateTopicTabLabels();
       updateActiveFilterBar();
       syncUrl();
-      loadCivic();
+      loadOverview();
+      loadCivic({ append: false });
+    }
+
+    function renderBucketBadges(c) {
+      const es = isEs();
+      const parts = [];
+      if (c.spending_bucket) {
+        const lbl = es ? (c.spending_bucket_label_es || c.spending_bucket) : (c.spending_bucket_label_en || c.spending_bucket);
+        parts.push('<span class="bucket-pill ' + esc(c.spending_bucket) + '">' + esc(lbl) + '</span>');
+      }
+      if (c.is_individual_ops && c.monthly_rate > 0) {
+        const multTxt = c.reference_multiple ? ' · ' + c.reference_multiple + 'x ' + (c.reference_unit === 'SMLMV' ? 'SMLMV' : 'med') : '';
+        parts.push('<span class="ops-rate-pill tabular">≈ ' + esc(fmtMoneyShort(c.monthly_rate, c.currency)) + (es ? '/mes' : '/mo') + esc(multTxt) + '</span>');
+      }
+      return parts.join(' ');
     }
 
     function renderAuditHtml(a) {
@@ -1459,6 +1936,7 @@ export function renderCivicHtml({
       const topSig = (c.signals || [])[0];
       const auditCached = state.audits[idx];
       const srcUrl = c.source_url || c.secop_url;
+      const badges = renderBucketBadges(c);
       return (
         '<article class="x-post">' +
           '<div class="x-avatar" aria-hidden="true">' + esc(initials(c.entity)) + '</div>' +
@@ -1473,6 +1951,7 @@ export function renderCivicHtml({
               '<span>· ' + esc(c.modality) + '</span>' +
               (c.paid_pct > 0 ? '<span>· ' + c.paid_pct + '% paid</span>' : '') +
               (c.added_days > 0 ? '<span>· +' + c.added_days + 'd</span>' : '') +
+              badges +
             '</div>' +
             (topSig
               ? '<div class="x-signal"><span class="sig-dot ' + (c.attention_level === 'high' ? 'high' : '') + '"></span><span><strong>' + esc(topSig.label) + ':</strong> ' + esc(topSig.detail) + '</span></div>'
@@ -1493,6 +1972,7 @@ export function renderCivicHtml({
       const auditCached = state.audits[idx];
       const srcUrl = c.source_url || c.secop_url;
       const sigs = (c.signals || []).slice(0, 3);
+      const badges = renderBucketBadges(c);
       return (
         '<article class="g-card">' +
           '<div class="g-crumb">' +
@@ -1505,6 +1985,7 @@ export function renderCivicHtml({
             '<span>' + esc(c.modality) + '</span>' +
             (c.signed_at ? '<span>' + esc(c.signed_at) + '</span>' : '') +
             (c.paid_pct > 0 ? '<span>' + c.paid_pct + '% disbursed</span>' : '') +
+            badges +
           '</div>' +
           (sigs.length
             ? '<div class="g-signals">' + sigs.map((s) => '<span class="g-sig-tag ' + (s.severity === 'high' ? 'high' : '') + '">' + esc(s.label) + '</span>').join('') + '</div>'
@@ -1525,6 +2006,7 @@ export function renderCivicHtml({
       const srcUrl = c.source_url || c.secop_url;
       const scoreCls = c.attention_level === 'high' ? 'high' : c.attention_level === 'medium' ? 'med' : '';
       const scoreText = c.attention_score > 0 ? String(c.attention_score) : 'OK';
+      const badges = renderBucketBadges(c);
       return (
         '<article class="r-thread">' +
           '<div class="r-rail">' +
@@ -1538,6 +2020,7 @@ export function renderCivicHtml({
               '<span>· ' + esc(c.entity) + '</span>' +
               (c.signed_at ? '<span>· ' + esc(c.signed_at) + '</span>' : '') +
               '<span class="r-flair">' + esc(c.modality) + '</span>' +
+              badges +
             '</div>' +
             '<div class="r-title-row">' +
               '<h3 class="r-title">' + esc(c.object) + '</h3>' +
@@ -1559,6 +2042,8 @@ export function renderCivicHtml({
     function renderTikTokCard(c, idx, total) {
       const srcUrl = c.source_url || c.secop_url;
       const sigs = (c.signals || []).slice(0, 2);
+      const es = isEs();
+      const bucketLabel = es ? c.spending_bucket_label_es : c.spending_bucket_label_en;
       return (
         '<article class="t-card" id="t-card-' + idx + '">' +
           '<div>' +
@@ -1575,6 +2060,8 @@ export function renderCivicHtml({
           '</div>' +
           '<div class="t-foot-tags">' +
             '<span class="t-tag">' + esc(c.status) + '</span>' +
+            (bucketLabel ? '<span class="t-tag">' + esc(bucketLabel) + '</span>' : '') +
+            (c.is_individual_ops && c.monthly_rate > 0 ? '<span class="t-tag alert">≈ ' + esc(fmtMoneyShort(c.monthly_rate, c.currency)) + (es ? '/mes' : '/mo') + '</span>' : '') +
             (c.paid_pct > 0 ? '<span class="t-tag">' + c.paid_pct + '% paid</span>' : '') +
             sigs.map((s) => '<span class="t-tag alert">' + esc(s.label) + '</span>').join('') +
           '</div>' +
@@ -1680,13 +2167,313 @@ export function renderCivicHtml({
       }
     }
 
-    async function loadCivic() {
+    function setIntelTab(tab) {
+      state.intelTab = tab;
+      document.querySelectorAll('#intel-deck .intel-tab').forEach((b) => {
+        b.classList.toggle('active', b.dataset.intel === tab);
+      });
+      document.querySelectorAll('#intel-deck .intel-pane').forEach((p) => {
+        p.classList.toggle('active', p.id === 'pane-' + tab);
+      });
+    }
+
+    function renderOverviewMatrix() {
+      const wrap = document.getElementById('matrix-wrap');
+      const originEl = document.getElementById('origin-strip');
+      const ov = state.overview;
+      const es = isEs();
+      if (!ov || !Array.isArray(ov.categories) || !ov.categories.length) {
+        wrap.innerHTML = '<div class="matrix-sub">' + (es ? 'Sin resumen comparativo disponible para esta consulta.' : 'No category matrix available for this query.') + '</div>';
+        originEl.style.display = 'none';
+        return;
+      }
+
+      const cur = ov.currency || state.currency || 'COP';
+      const rowsHtml = ov.categories.map((cat) => {
+        const active = cat.topic === state.topic;
+        const label = es ? cat.label_es : cat.label_en;
+        const paidCell = cat.paid > 0
+          ? fmtMoneyShort(cat.paid, cur) + ' (' + cat.paid_pct + '%)'
+          : (cur === 'COP' ? '$0 (0%)' : '—');
+        return (
+          '<tr class="matrix-row ' + (active ? 'active' : '') + '" data-cat-topic="' + esc(cat.topic) + '">' +
+            '<td>' + esc(label) + '</td>' +
+            '<td class="tabular">' + esc(fmtNum(cat.count)) + '</td>' +
+            '<td class="tabular"><strong>' + esc(fmtMoneyShort(cat.contracted, cur)) + '</strong></td>' +
+            '<td class="tabular">' + esc(paidCell) + '</td>' +
+            '<td class="tabular">' + esc(cat.direct_pct + '%') + '</td>' +
+          '</tr>'
+        );
+      }).join('');
+
+      wrap.innerHTML =
+        '<div class="matrix-scroll">' +
+          '<table class="matrix-table">' +
+            '<thead><tr>' +
+              '<th>' + (es ? 'Categoría (' + esc(state.displayPlace) + ')' : 'Category (' + esc(state.displayPlace) + ')') + '</th>' +
+              '<th>' + (es ? 'Contratos' : 'Records') + '</th>' +
+              '<th>' + (es ? 'Contratado (' + esc(cur) + ')' : 'Contracted (' + esc(cur) + ')') + '</th>' +
+              '<th>' + (es ? 'Pagado (%)' : 'Paid (%)') + '</th>' +
+              '<th>' + (es ? '% Directa' : '% Direct') + '</th>' +
+            '</tr></thead>' +
+            '<tbody>' + rowsHtml + '</tbody>' +
+          '</table>' +
+        '</div>' +
+        '<div class="matrix-sub">' +
+          (es
+            ? 'Totales reales agregados para ' + esc(ov.period?.label_es || state.period) + '. Toca cualquier fila para ver sus contratos y eficiencia.'
+            : 'Exact server-aggregated totals for ' + esc(ov.period?.label_en || state.period) + '. Tap any row to inspect its contracts & efficiency.') +
+        '</div>';
+
+      wrap.querySelectorAll('[data-cat-topic]').forEach((tr) => {
+        tr.addEventListener('click', () => {
+          state.topic = tr.dataset.catTopic;
+          updateTopicTabLabels();
+          renderOverviewMatrix();
+          syncUrl();
+          loadCivic({ append: false });
+        });
+      });
+
+      const pills = [];
+      for (const o of (ov.resource_origins || []).slice(0, 3)) {
+        pills.push('<span class="origin-pill"><strong>' + esc(o.label) + '</strong> <span>· ' + esc(fmtMoneyShort(o.contracted, cur)) + (o.paid_pct > 0 ? ' (' + o.paid_pct + '% ' + (es ? 'pag.' : 'paid') + ')' : '') + '</span></span>');
+      }
+      for (const d of (ov.spending_destinations || []).slice(0, 2)) {
+        pills.push('<span class="origin-pill"><strong>' + esc(d.label) + '</strong> <span>· ' + esc(fmtMoneyShort(d.contracted, cur)) + '</span></span>');
+      }
+      if (pills.length) {
+        originEl.style.display = 'flex';
+        originEl.innerHTML = pills.join('');
+      } else {
+        originEl.style.display = 'none';
+      }
+    }
+
+    async function loadOverview() {
+      const key = [state.country, state.place, state.period, state.q].join('|');
+      if (state.overviewKey === key && state.overview) {
+        renderOverviewMatrix();
+        return;
+      }
+      const wrap = document.getElementById('matrix-wrap');
+      const es = isEs();
+      wrap.innerHTML = '<div class="matrix-sub">' + (es ? 'Calculando totales reales por categoría para ' : 'Aggregating real category totals for ') + esc(state.displayPlace) + '…</div>';
+      try {
+        const params = new URLSearchParams({
+          country: state.country,
+          place: state.place,
+          period: state.period,
+          q: state.q,
+        });
+        const res = await fetch('/api/overview?' + params.toString());
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Overview unavailable');
+        state.overview = data;
+        state.overviewKey = key;
+        renderOverviewMatrix();
+      } catch (err) {
+        wrap.innerHTML = '<div class="matrix-sub" style="color:var(--danger);">' + esc(err.message) + '</div>';
+      }
+    }
+
+    function renderTimelineChart() {
+      const wrap = document.getElementById('timeline-wrap');
+      const tl = state.timeline || [];
+      const es = isEs();
+      const cur = state.currency || 'COP';
+      if (!tl.length) {
+        wrap.innerHTML = '<div class="matrix-sub">' + (es ? 'No hay suficientes fechas en este periodo para graficar la serie mensual.' : 'Not enough dated records in this period to build a monthly chart.') + '</div>';
+        return;
+      }
+
+      const maxVal = Math.max(...tl.map((m) => Math.max(m.contracted || 0, m.paid || 0)), 1);
+      const peak = tl.reduce((best, curM) => ((curM.contracted || 0) > (best.contracted || 0) ? curM : best), tl[0]);
+      const monthNamesEs = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+      const monthNamesEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+      const cols = tl.slice(-18).map((m) => {
+        const mm = Number(String(m.month || '').slice(5, 7)) || 1;
+        const yy = String(m.month || '').slice(2, 4);
+        const mLbl = (es ? monthNamesEs : monthNamesEn)[Math.max(0, Math.min(11, mm - 1))] + (tl.length > 12 ? " '" + yy : '');
+        const hC = Math.max(3, Math.round(((m.contracted || 0) / maxVal) * 86));
+        const hP = m.paid > 0 ? Math.max(2, Math.round((m.paid / maxVal) * 86)) : 0;
+        const tip = m.month + ': ' + fmtNum(m.count) + ' contratos · ' + fmtMoney(m.contracted, cur) + (m.paid > 0 ? ' · Pagado: ' + fmtMoney(m.paid, cur) : '');
+        return (
+          '<div class="tl-col" title="' + esc(tip) + '">' +
+            '<div class="tl-bars">' +
+              '<div class="tl-bar contracted" style="height:' + hC + 'px"></div>' +
+              (hP > 0 ? '<div class="tl-bar paid" style="height:' + hP + 'px"></div>' : '') +
+            '</div>' +
+            '<div class="tl-m">' + esc(mLbl) + '</div>' +
+            '<div class="tl-cnt tabular">' + esc(fmtNum(m.count)) + '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      wrap.innerHTML =
+        '<div class="tl-legend">' +
+          '<div class="tl-legend-items">' +
+            '<span><span class="tl-dot contracted"></span>' + (es ? 'Contratado por mes' : 'Contracted / month') + '</span>' +
+            '<span><span class="tl-dot paid"></span>' + (es ? 'Pagado reportado' : 'Reported paid') + '</span>' +
+          '</div>' +
+          '<span class="tabular">' + (es ? 'Pico: ' : 'Peak: ') + '<strong>' + esc(peak.month) + '</strong> (' + esc(fmtMoneyShort(peak.contracted, cur)) + ' · ' + esc(fmtNum(peak.count)) + ')</span>' +
+        '</div>' +
+        '<div class="tl-chart">' + cols + '</div>' +
+        '<div class="matrix-sub">' +
+          (es
+            ? 'Muestra en qué meses se concentran los contratos y cuánto del monto contratado figura como pagado en la fuente oficial.'
+            : 'Shows when contracts spike across the calendar and how much of contracted funds appear disbursed in official data.') +
+        '</div>';
+    }
+
+    function renderEfficiencyPanel() {
+      const wrap = document.getElementById('efficiency-wrap');
+      const eff = state.efficiency;
+      const es = isEs();
+      const cur = state.currency || 'COP';
+      if (!eff || !eff.sample_size) {
+        wrap.innerHTML = '<div class="matrix-sub">' + (es ? 'Sin registros cargados para calcular eficiencia.' : 'No loaded records to analyze efficiency.') + '</div>';
+        return;
+      }
+
+      const bMission = eff.buckets.find((b) => b.key === 'mission') || { pct: 0, total: 0, count: 0 };
+      const bCapex = eff.buckets.find((b) => b.key === 'capex') || { pct: 0, total: 0, count: 0 };
+      const bAdmin = eff.buckets.find((b) => b.key === 'admin_ops') || { pct: 0, total: 0, count: 0 };
+      const ops = eff.ops_summary || {};
+
+      // Estimate monthly public spending in this category for the interactive Foundation vs Gov comparator
+      const monthsInPeriod = Math.max(1, (state.timeline || []).length || 12);
+      const totalPeriodSpend = Number(state.summary?.total_cop) || eff.sample_total || 0;
+      const defaultGovMonthly = Math.round(totalPeriodSpend / monthsInPeriod);
+      const isAnimal = state.topic === 'bienestar-animal';
+      const defaultGovUnits = isAnimal ? 300 : 500;
+      const defaultFoundMonthly = cur === 'COP' ? 12_000_000 : 8_000;
+      const defaultFoundUnits = isAnimal ? 120 : 200;
+
+      const topOpsHtml = (ops.top_individual_ops || []).length
+        ? '<div class="ops-list">' + ops.top_individual_ops.slice(0, 4).map((o) =>
+            '<div class="ops-item">' +
+              '<div class="ops-item-left">' +
+                '<div class="ops-item-name">' + esc(o.provider) + '</div>' +
+                '<div class="ops-item-obj">' + esc(o.object) + '</div>' +
+              '</div>' +
+              '<div class="ops-item-rate tabular">' +
+                esc(fmtMoneyShort(o.monthly_rate, cur)) + (es ? '/mes' : '/mo') +
+                (o.reference_multiple ? '<span class="ops-item-mult">' + esc(o.reference_multiple + 'x ' + (o.reference_unit === 'SMLMV' ? 'SMLMV' : 'med')) + '</span>' : '') +
+              '</div>' +
+            '</div>'
+          ).join('') + '</div>'
+        : '<div class="matrix-sub">' + (es ? 'En esta vista predominan contratos con empresas/entidades o sin duración mensual individual.' : 'This view is dominated by organizational contracts or records without individual monthly duration.') + '</div>';
+
+      wrap.innerHTML =
+        '<div class="matrix-sub" style="margin-top:0;margin-bottom:6px;">' +
+          (es
+            ? 'Distribución del gasto en la muestra analizada (' + eff.sample_size + ' contratos): <strong>Misión directa</strong> vs. <strong>Obra</strong> vs. <strong>Gestión/OPS</strong>.'
+            : 'Spend breakdown across analyzed sample (' + eff.sample_size + ' records): <strong>Direct Mission</strong> vs. <strong>Infrastructure</strong> vs. <strong>Admin/OPS</strong>.') +
+        '</div>' +
+        '<div class="eff-stack" role="img" aria-label="Spend efficiency bar">' +
+          '<div class="eff-seg mission" style="width:' + bMission.pct + '%"></div>' +
+          '<div class="eff-seg capex" style="width:' + bCapex.pct + '%"></div>' +
+          '<div class="eff-seg admin_ops" style="width:' + bAdmin.pct + '%"></div>' +
+        '</div>' +
+        '<div class="eff-grid">' +
+          '<div class="eff-card"><div class="eff-card-title"><span class="tl-dot paid"></span>' + (es ? 'Misión Directa' : 'Direct Mission') + '</div><div class="eff-card-val tabular">' + bMission.pct + '%</div><div class="eff-card-sub tabular">' + esc(fmtMoneyShort(bMission.total, cur)) + ' · ' + bMission.count + '</div></div>' +
+          '<div class="eff-card"><div class="eff-card-title"><span class="tl-dot contracted"></span>' + (es ? 'Obra / CAPEX' : 'Infra / CAPEX') + '</div><div class="eff-card-val tabular">' + bCapex.pct + '%</div><div class="eff-card-sub tabular">' + esc(fmtMoneyShort(bCapex.total, cur)) + ' · ' + bCapex.count + '</div></div>' +
+          '<div class="eff-card"><div class="eff-card-title"><span class="tl-dot" style="background:var(--warn)"></span>' + (es ? 'Gestión / OPS' : 'Admin / OPS') + '</div><div class="eff-card-val tabular">' + bAdmin.pct + '%</div><div class="eff-card-sub tabular">' + esc(fmtMoneyShort(bAdmin.total, cur)) + ' · ' + bAdmin.count + '</div></div>' +
+        '</div>' +
+        '<div class="ops-box">' +
+          '<h4>' + (es ? 'Termómetro de Honorarios OPS (Personas Naturales vs. Mercado)' : 'Individual Staffing / OPS Rate Thermometer') + '</h4>' +
+          '<div class="matrix-sub" style="margin-top:0;">' +
+            (ops.individual_count > 0
+              ? (es
+                  ? '<strong>' + ops.individual_count + '</strong> contratos OPS individuales detectados · Mediana: <strong>' + esc(fmtMoneyShort(ops.median_monthly, cur)) + '/mes</strong> (' + ops.median_multiple + 'x SMLMV) · Máximo: <strong>' + esc(fmtMoneyShort(ops.max_monthly, cur)) + '/mes</strong>' + (ops.above_market_count > 0 ? ' · <strong style="color:var(--warn)">' + ops.above_market_count + ' sobre 7x SMLMV</strong>' : '')
+                  : '<strong>' + ops.individual_count + '</strong> individual contracts detected · Median: <strong>' + esc(fmtMoneyShort(ops.median_monthly, cur)) + '/mo</strong> (' + ops.median_multiple + 'x median) · Max: <strong>' + esc(fmtMoneyShort(ops.max_monthly, cur)) + '/mo</strong>')
+              : (es ? 'Sin contratos OPS de persona natural con plazo calculable en esta página.' : 'No individual staffing contracts with computable monthly rate on this page.')) +
+          '</div>' +
+          topOpsHtml +
+        '</div>' +
+        '<div class="cmp-box">' +
+          '<h4>' + (es ? 'Comparador Objetivo: Sector Público vs. Fundación / Sociedad Civil' : 'Objective Benchmark: Public Spending vs. Nonprofit / Civic Org') + '</h4>' +
+          '<p class="cmp-desc">' +
+            (es
+              ? 'Compara el costo mensual público de esta categoría (' + esc(state.displayPlace) + ') contra una fundación local con voluntariado ($0 salarios). Ajusta las cifras con datos verificables:'
+              : 'Compare public monthly spend in this category (' + esc(state.displayPlace) + ') against a local volunteer-run nonprofit ($0 admin salaries). Adjust with verified numbers:') +
+          '</p>' +
+          '<div class="cmp-grid">' +
+            '<div class="cmp-col">' +
+              '<div class="cmp-col-title">' + (es ? 'Esquema Público (promedio mensual)' : 'Public Scheme (monthly avg)') + '</div>' +
+              '<div class="cmp-field"><label>' + (es ? 'Gasto público / mes (' + cur + ')' : 'Public spend / mo (' + cur + ')') + '</label><input type="number" id="cmp-gov-spend" value="' + defaultGovMonthly + '" min="0" step="100000" /></div>' +
+              '<div class="cmp-field"><label>' + (es ? (isAnimal ? 'Animales atendidos / mes' : 'Beneficiarios / unidades / mes') : (isAnimal ? 'Animals served / mo' : 'Beneficiaries / units / mo')) + '</label><input type="number" id="cmp-gov-units" value="' + defaultGovUnits + '" min="1" step="10" /></div>' +
+            '</div>' +
+            '<div class="cmp-col">' +
+              '<div class="cmp-col-title">' + (es ? 'Fundación Local (voluntarios $0 salario)' : 'Local Nonprofit ($0 admin salary)') + '</div>' +
+              '<div class="cmp-field"><label>' + (es ? 'Gasto fundación / mes (' + cur + ')' : 'Nonprofit spend / mo (' + cur + ')') + '</label><input type="number" id="cmp-fnd-spend" value="' + defaultFoundMonthly + '" min="0" step="100000" /></div>' +
+              '<div class="cmp-field"><label>' + (es ? (isAnimal ? 'Animales atendidos / mes' : 'Beneficiarios / unidades / mes') : (isAnimal ? 'Animals served / mo' : 'Beneficiaries / units / mo')) + '</label><input type="number" id="cmp-fnd-units" value="' + defaultFoundUnits + '" min="1" step="10" /></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cmp-result tabular" id="cmp-result"></div>' +
+        '</div>';
+
+      function recalcCmp() {
+        const gSpend = Math.max(0, Number(document.getElementById('cmp-gov-spend')?.value) || 0);
+        const gUnits = Math.max(1, Number(document.getElementById('cmp-gov-units')?.value) || 1);
+        const fSpend = Math.max(0, Number(document.getElementById('cmp-fnd-spend')?.value) || 0);
+        const fUnits = Math.max(1, Number(document.getElementById('cmp-fnd-units')?.value) || 1);
+        const gUnitCost = gSpend / gUnits;
+        const fUnitCost = fSpend / fUnits;
+        const ratio = fUnitCost > 0 ? (gUnitCost / fUnitCost).toFixed(1) : '—';
+        const unitWord = es ? (isAnimal ? 'animal/mes' : 'unidad/mes') : (isAnimal ? 'animal/mo' : 'unit/mo');
+        const out = document.getElementById('cmp-result');
+        if (!out) return;
+        out.innerHTML =
+          (es ? 'Costo público: ' : 'Public cost: ') + '<strong>' + esc(fmtMoney(gUnitCost, cur)) + ' / ' + unitWord + '</strong> · ' +
+          (es ? 'Fundación: ' : 'Nonprofit: ') + '<strong>' + esc(fmtMoney(fUnitCost, cur)) + ' / ' + unitWord + '</strong>' +
+          (Number(ratio) > 0
+            ? '<br/><strong>' + (es ? 'Relación: ' + ratio + 'x ' + (Number(ratio) >= 1 ? 'más costoso en el esquema público' : 'más económico en el esquema público') : 'Ratio: ' + ratio + 'x ' + (Number(ratio) >= 1 ? 'higher public unit cost' : 'lower public unit cost')) + '</strong>'
+            : '');
+      }
+      ['cmp-gov-spend', 'cmp-gov-units', 'cmp-fnd-spend', 'cmp-fnd-units'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', recalcCmp);
+      });
+      recalcCmp();
+    }
+
+    function updatePaginationUi() {
+      const wrap = document.getElementById('load-more-wrap');
+      const meta = document.getElementById('load-more-meta');
+      const btn = document.getElementById('load-more-btn');
+      const loaded = state.contracts.length;
+      const total = state.pagination?.total_records || loaded;
+      const hasMore = Boolean(state.pagination?.has_more);
+      const es = isEs();
+
+      if (loaded > 0 && (hasMore || total > loaded)) {
+        wrap.classList.add('show');
+        meta.textContent = es
+          ? 'Mostrando ' + fmtNum(loaded) + ' de ' + fmtNum(total) + ' contratos reales en ' + (state.period === 'all' ? 'todo el histórico' : state.period)
+          : 'Showing ' + fmtNum(loaded) + ' of ' + fmtNum(total) + ' real records in ' + state.period;
+        btn.style.display = hasMore ? 'inline-block' : 'none';
+        btn.textContent = es ? 'Cargar 30 más' : 'Load 30 more';
+      } else {
+        wrap.classList.remove('show');
+      }
+    }
+
+    async function loadCivic({ append = false } = {}) {
       const feed = document.getElementById('feed');
       const sumText = document.getElementById('insights-summary-text');
       const goBtn = document.getElementById('omni-submit');
+      const moreBtn = document.getElementById('load-more-btn');
+      const nextOffset = append ? state.contracts.length : 0;
+
       goBtn.disabled = true;
-      sumText.textContent = 'Syncing live data for ' + state.displayPlace + '…';
-      feed.innerHTML = '<div class="feed-state">Fetching live records for ' + esc(state.displayPlace) + '…</div>';
+      if (moreBtn) moreBtn.disabled = true;
+      if (!append) {
+        sumText.textContent = (isEs() ? 'Consultando totales reales para ' : 'Syncing real totals for ') + state.displayPlace + '…';
+        feed.innerHTML = '<div class="feed-state">' + (isEs() ? 'Cargando registros oficiales de ' : 'Fetching live records for ') + esc(state.displayPlace) + '…</div>';
+      }
 
       try {
         const params = new URLSearchParams({
@@ -1694,8 +2481,10 @@ export function renderCivicHtml({
           place: state.place,
           topic: state.topic,
           q: state.q,
+          period: state.period,
           sort: state.sort,
           limit: '30',
+          offset: String(nextOffset),
         });
         const apiUrl = '/api/civic?' + params.toString();
         document.getElementById('footer-api-link').href = apiUrl;
@@ -1704,10 +2493,17 @@ export function renderCivicHtml({
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to load public records');
 
-        state.contracts = data.contracts || [];
+        const incoming = data.contracts || [];
+        state.contracts = append ? state.contracts.concat(incoming) : incoming;
         state.summary = data.summary || {};
+        state.pagination = data.pagination || { limit: 30, offset: nextOffset, returned: incoming.length, total_records: state.contracts.length, has_more: false };
         state.currency = data.currency || data.space?.currency || 'COP';
         state.source = data.source || '';
+        if (!append) {
+          state.timeline = data.timeline || [];
+          state.efficiency = data.efficiency || null;
+          state.audits = {};
+        }
         if (data.space?.display_place) state.displayPlace = data.space.display_place;
         if (data.space?.lang) state.lang = data.space.lang;
 
@@ -1716,16 +2512,24 @@ export function renderCivicHtml({
         updateTopicTabLabels();
 
         const s = state.summary;
-        document.getElementById('kpi-count').textContent = String(s.total_contracts ?? 0);
+        const es = isEs();
+        document.getElementById('kpi-count').textContent = fmtNum(s.total_contracts ?? 0);
         document.getElementById('kpi-total').textContent = fmtMoney(s.total_cop || 0, state.currency);
+        document.getElementById('kpi-paid').textContent = s.total_paid_cop > 0
+          ? fmtMoneyShort(s.total_paid_cop, state.currency) + ' (' + (s.paid_pct ?? 0) + '%)'
+          : (state.currency === 'COP' ? '$0 (0%)' : '—');
         document.getElementById('kpi-direct').textContent = (s.direct_pct ?? 0) + '%';
-        document.getElementById('kpi-priority').textContent = String(s.high_attention_count ?? 0);
+
+        const scopeTag = s.is_exact_total
+          ? (es ? ' reales' : ' total')
+          : (es ? ' muestra' : ' sample');
 
         sumText.innerHTML =
-          '<strong>' + esc(String(s.total_contracts ?? 0)) + '</strong> records' +
+          '<strong class="tabular">' + esc(fmtNum(s.total_contracts ?? 0)) + '</strong>' + scopeTag +
           (s.total_cop > 0 ? ' · <strong class="tabular">' + esc(fmtMoney(s.total_cop, state.currency)) + '</strong>' : '') +
-          (s.direct_pct > 0 ? ' · <strong>' + esc(String(s.direct_pct)) + '%</strong> direct' : '') +
-          ' · <span>' + esc(state.displayPlace) + '</span>';
+          (s.paid_pct > 0 ? ' · <strong>' + esc(String(s.paid_pct)) + '%</strong> ' + (es ? 'pagado' : 'paid') : '') +
+          (s.direct_pct > 0 ? ' · <strong>' + esc(String(s.direct_pct)) + '%</strong> ' + (es ? 'directa' : 'direct') : '') +
+          ' · <span>' + esc(state.displayPlace + ' · ' + state.period) + '</span>';
 
         const topWrap = document.getElementById('top-provs-wrap');
         const chipsEl = document.getElementById('prov-chips');
@@ -1740,21 +2544,27 @@ export function renderCivicHtml({
             b.addEventListener('click', () => {
               state.q = b.dataset.prov;
               document.getElementById('omni-input').value = state.q;
+              state.overviewKey = '';
               updateActiveFilterBar();
               syncUrl();
-              loadCivic();
+              loadOverview();
+              loadCivic({ append: false });
             });
           });
         } else {
           topWrap.style.display = 'none';
         }
 
+        renderTimelineChart();
+        renderEfficiencyPanel();
         renderFeed();
+        updatePaginationUi();
       } catch (err) {
-        sumText.textContent = 'Source temporarily unavailable';
-        feed.innerHTML = '<div class="feed-state" style="color:var(--danger);">' + esc(err.message) + '</div>';
+        sumText.textContent = isEs() ? 'Fuente temporalmente no disponible' : 'Source temporarily unavailable';
+        if (!append) feed.innerHTML = '<div class="feed-state" style="color:var(--danger);">' + esc(err.message) + '</div>';
       } finally {
         goBtn.disabled = false;
+        if (moreBtn) moreBtn.disabled = false;
       }
     }
 
@@ -1762,15 +2572,16 @@ export function renderCivicHtml({
       const text = String(raw || '').trim();
       if (!text) {
         state.q = '';
+        state.overviewKey = '';
         updateActiveFilterBar();
         syncUrl();
-        loadCivic();
+        loadOverview();
+        loadCivic({ append: false });
         return;
       }
       try {
         const res = await fetch('/api/resolve?input=' + encodeURIComponent(text));
         const r = await res.json();
-        // If user asked for a specific place/country, switch space; otherwise filter current space
         const switchedPlace = r.country !== 'global' || /\bglobal\b/i.test(text);
         if (switchedPlace && (r.country !== state.country || r.place !== state.place || r.topic !== 'all')) {
           navigateSpace({
@@ -1782,15 +2593,19 @@ export function renderCivicHtml({
           });
         } else {
           state.q = text;
+          state.overviewKey = '';
           updateActiveFilterBar();
           syncUrl();
-          loadCivic();
+          loadOverview();
+          loadCivic({ append: false });
         }
       } catch {
         state.q = text;
+        state.overviewKey = '';
         updateActiveFilterBar();
         syncUrl();
-        loadCivic();
+        loadOverview();
+        loadCivic({ append: false });
       }
     }
 
@@ -1821,15 +2636,50 @@ export function renderCivicHtml({
       b.addEventListener('click', () => {
         state.topic = b.dataset.topic;
         updateTopicTabLabels();
+        renderOverviewMatrix();
         syncUrl();
-        loadCivic();
+        loadCivic({ append: false });
       });
+    });
+
+    document.querySelectorAll('#period-bar .period-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.period = b.dataset.period;
+        state.overviewKey = '';
+        updateTopicTabLabels();
+        syncUrl();
+        loadOverview();
+        loadCivic({ append: false });
+      });
+    });
+
+    document.querySelectorAll('#intel-deck .intel-tab').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (!state.intelOpen) {
+          state.intelOpen = true;
+          document.getElementById('intel-body').classList.remove('collapsed');
+          document.getElementById('intel-collapse-btn').setAttribute('aria-expanded', 'true');
+          updateTopicTabLabels();
+        }
+        setIntelTab(b.dataset.intel);
+      });
+    });
+
+    document.getElementById('intel-collapse-btn').addEventListener('click', () => {
+      state.intelOpen = !state.intelOpen;
+      document.getElementById('intel-body').classList.toggle('collapsed', !state.intelOpen);
+      document.getElementById('intel-collapse-btn').setAttribute('aria-expanded', String(state.intelOpen));
+      updateTopicTabLabels();
+    });
+
+    document.getElementById('load-more-btn').addEventListener('click', () => {
+      loadCivic({ append: true });
     });
 
     document.getElementById('sort-select').addEventListener('change', (e) => {
       state.sort = e.target.value;
       syncUrl();
-      loadCivic();
+      loadCivic({ append: false });
     });
 
     document.getElementById('omni-form').addEventListener('submit', (e) => {
@@ -1839,10 +2689,12 @@ export function renderCivicHtml({
 
     document.getElementById('clear-filter-btn').addEventListener('click', () => {
       state.q = '';
+      state.overviewKey = '';
       document.getElementById('omni-input').value = '';
       updateActiveFilterBar();
       syncUrl();
-      loadCivic();
+      loadOverview();
+      loadCivic({ append: false });
     });
 
     document.getElementById('insights-toggle-btn').addEventListener('click', () => {
@@ -1910,7 +2762,8 @@ export function renderCivicHtml({
       updateTopicTabLabels();
       updateActiveFilterBar();
       setDesign(initialDesign, false);
-      loadCivic();
+      loadOverview();
+      loadCivic({ append: false });
     })();
   </script>
 </body>

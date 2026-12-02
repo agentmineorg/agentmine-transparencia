@@ -3,6 +3,7 @@ import {
   COUNTRY_META,
   FEATURED_SPACES,
   fetchCivicData,
+  fetchCivicOverview,
   parseCivicRoute,
   resolveNaturalQuery,
 } from './global-gov.js';
@@ -29,10 +30,24 @@ function json(data, status = 200, maxAge = 60) {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': maxAge > 0 ? `public, max-age=${maxAge}` : 'no-store',
+      'Cache-Control': maxAge > 0 ? `public, max-age=${maxAge}, stale-while-revalidate=${maxAge * 4}` : 'no-store',
       ...CORS,
     },
   });
+}
+
+async function withEdgeCache(request, ctx, maxAge, producer) {
+  const cache = typeof caches !== 'undefined' && caches?.default ? caches.default : null;
+  if (cache && request.method === 'GET') {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+  }
+  const response = await producer();
+  if (cache && request.method === 'GET' && response.status === 200 && maxAge > 0) {
+    const putPromise = cache.put(request, response.clone()).catch(() => {});
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(putPromise);
+  }
+  return response;
 }
 
 function buildLlmsTxt(baseUrl) {
@@ -49,10 +64,11 @@ function buildLlmsTxt(baseUrl) {
     `- Design modes via query param: ?design=x | ?design=gemini | ?design=reddit | ?design=tiktok`,
     '',
     '## API Endpoints',
-    `- Unified global data: ${baseUrl}/api/civic?country=co&place=popayan&limit=30`,
+    `- Unified global data (with exact totals, monthly timeline & efficiency): ${baseUrl}/api/civic?country=co&place=popayan&period=2026&limit=30&offset=0`,
+    `- Multi-category city overview matrix: ${baseUrl}/api/overview?country=co&place=popayan&period=2026`,
     `- Natural-language place resolver: ${baseUrl}/api/resolve?input=Austin+infrastructure`,
     `- Featured spaces catalog: ${baseUrl}/api/spaces`,
-    `- Legacy Colombia SECOP endpoint: ${baseUrl}/api/contracts?city=Popayan&lens=alcaldia_popayan`,
+    `- Legacy Colombia SECOP endpoint: ${baseUrl}/api/contracts?city=Popayan&lens=alcaldia_popayan&period=2026`,
     `- Citizen AI Auditor (POST JSON { "contract": {...} } or { "id": "..." }): ${baseUrl}/api/audit`,
     `- Health: ${baseUrl}/api/health`,
     '',
@@ -65,7 +81,7 @@ function buildLlmsTxt(baseUrl) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname, hostname } = url;
     const baseUrl = `${url.protocol}//${url.host}`;
@@ -114,21 +130,40 @@ export default {
       return json(resolveNaturalQuery(input), 200, 60);
     }
 
-    if (pathname === '/api/civic' && request.method === 'GET') {
-      try {
-        const country = url.searchParams.get('country') || 'co';
-        const place = url.searchParams.get('place') || (country === 'co' ? 'popayan' : 'all');
-        const topic = url.searchParams.get('topic') || 'all';
-        const lens = url.searchParams.get('lens') || '';
-        const q = url.searchParams.get('q') || '';
-        const limit = Number(url.searchParams.get('limit') || 30);
-        const sort = url.searchParams.get('sort') || 'date_desc';
+    if (pathname === '/api/overview' && request.method === 'GET') {
+      return withEdgeCache(request, ctx, 600, async () => {
+        try {
+          const country = url.searchParams.get('country') || 'co';
+          const place = url.searchParams.get('place') || (country === 'co' ? 'popayan' : 'all');
+          const period = url.searchParams.get('period') || '2026';
+          const q = url.searchParams.get('q') || '';
+          const data = await fetchCivicOverview({ country, place, period, q });
+          return json(data, 200, 600);
+        } catch (err) {
+          return json({ error: String(err?.message || err) }, 502, 0);
+        }
+      });
+    }
 
-        const data = await fetchCivicData({ country, place, topic, lens, q, limit, sort });
-        return json(data, 200, 120);
-      } catch (err) {
-        return json({ error: String(err?.message || err) }, 502, 0);
-      }
+    if (pathname === '/api/civic' && request.method === 'GET') {
+      return withEdgeCache(request, ctx, 180, async () => {
+        try {
+          const country = url.searchParams.get('country') || 'co';
+          const place = url.searchParams.get('place') || (country === 'co' ? 'popayan' : 'all');
+          const topic = url.searchParams.get('topic') || 'all';
+          const lens = url.searchParams.get('lens') || '';
+          const q = url.searchParams.get('q') || '';
+          const period = url.searchParams.get('period') || '2026';
+          const limit = Number(url.searchParams.get('limit') || 30);
+          const offset = Number(url.searchParams.get('offset') || 0);
+          const sort = url.searchParams.get('sort') || 'date_desc';
+
+          const data = await fetchCivicData({ country, place, topic, lens, q, period, limit, offset, sort });
+          return json(data, 200, 180);
+        } catch (err) {
+          return json({ error: String(err?.message || err) }, 502, 0);
+        }
+      });
     }
 
     if (pathname === '/api/contracts' && request.method === 'GET') {
@@ -136,10 +171,12 @@ export default {
         const city = url.searchParams.get('city') || 'Popayán';
         const lens = url.searchParams.get('lens') || 'alcaldia_popayan';
         const q = url.searchParams.get('q') || '';
+        const period = url.searchParams.get('period') || '2026';
         const limit = Number(url.searchParams.get('limit') || 30);
+        const offset = Number(url.searchParams.get('offset') || 0);
         const sort = url.searchParams.get('sort') || 'date_desc';
 
-        const data = await fetchSecopContracts({ city, lens, q, limit, sort });
+        const data = await fetchSecopContracts({ city, lens, q, period, limit, offset, sort });
         return json(data, 200, 120);
       } catch (err) {
         return json({ error: String(err?.message || err) }, 502, 0);

@@ -7,7 +7,13 @@
  *   3. Global & 170+ countries (/mx, /br, /pe, /ar, /cl, /ec, /es, /in, /ke, /global...) -> World Bank Open Procurement API
  */
 
-import { computeCivicSummary, fetchSecopContracts } from './secop.js';
+import {
+  buildMonthlyTimelineFromContracts,
+  enrichAndSummarizeEfficiency,
+  getDateRangeForPeriod,
+  normalizePeriod,
+} from './analytics.js';
+import { computeCivicSummary, fetchSecopContracts, fetchSecopOverview } from './secop.js';
 
 export const USASPENDING_SEARCH_URL = 'https://api.usaspending.gov/api/v2/search/spending_by_award/';
 export const NYC_CROL_URL = 'https://data.cityofnewyork.us/resource/dg92-zbpx.json';
@@ -142,6 +148,7 @@ export function parseCivicRoute(pathname = '/', searchParams = new URLSearchPara
   const sort = (searchParams.get('sort') || 'date_desc').trim();
   const design = (searchParams.get('design') || '').trim().toLowerCase();
   const lensParam = (searchParams.get('lens') || '').trim();
+  const period = normalizePeriod(searchParams.get('period') || '2026');
 
   if (parts.length === 0) {
     return {
@@ -152,6 +159,7 @@ export function parseCivicRoute(pathname = '/', searchParams = new URLSearchPara
       lens: lensParam || 'all',
       q,
       sort,
+      period,
       design,
       canonicalPath: '/',
       displayPlace: 'Popayán',
@@ -173,6 +181,7 @@ export function parseCivicRoute(pathname = '/', searchParams = new URLSearchPara
       lens: lensParam || 'all',
       q,
       sort,
+      period,
       design,
       canonicalPath: `/co/${first}`,
       displayPlace: CO_CITY_LABELS[first],
@@ -190,6 +199,7 @@ export function parseCivicRoute(pathname = '/', searchParams = new URLSearchPara
       lens: lensParam || 'all',
       q,
       sort,
+      period,
       design,
       canonicalPath: `/us/${first}`,
       displayPlace: US_PLACES[first].label,
@@ -228,6 +238,7 @@ export function parseCivicRoute(pathname = '/', searchParams = new URLSearchPara
     lens: lensParam || TOPIC_MAP[topic]?.lens || 'all',
     q,
     sort,
+    period,
     design,
     canonicalPath,
     displayPlace,
@@ -394,20 +405,55 @@ function stripHtml(s = '') {
   return String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-export async function fetchNycContracts({ topic = 'all', q = '', limit = 25, sort = 'date_desc', fetchImpl = fetch } = {}) {
-  const safeLimit = Math.max(1, Math.min(50, Math.round(Number(limit) || 25)));
-  const clauses = ["section_name = 'Procurement'", 'contract_amount IS NOT NULL'];
+function buildSocrataDateClauses(field, period) {
+  if (!period || period === 'all') return [];
+  const { startDate, endDate } = getDateRangeForPeriod(period);
+  const out = [];
+  if (startDate) out.push(`${field} >= '${startDate}T00:00:00'`);
+  if (endDate) out.push(`${field} < '${endDate}T00:00:00'`);
+  return out;
+}
+
+async function fetchJsonSafe(url, { fetchImpl = fetch, timeoutMs = 6500, headers = {} } = {}) {
+  const resp = await fetchImpl(url, {
+    headers: { Accept: 'application/json', 'User-Agent': 'AgentMineCivic/0.3 (+https://civic.agentmine.org)', ...headers },
+    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined,
+  });
+  if (!resp.ok) throw new Error(`Upstream returned HTTP ${resp.status}`);
+  return resp.json();
+}
+
+export async function fetchNycContracts({ topic = 'all', q = '', period = '2026', limit = 30, offset = 0, sort = 'date_desc', fetchImpl = fetch } = {}) {
+  const safeLimit = Math.max(1, Math.min(80, Math.round(Number(limit) || 30)));
+  const safeOffset = Math.max(0, Math.round(Number(offset) || 0));
+  const dateRange = getDateRangeForPeriod(period);
+  const clauses = ["section_name = 'Procurement'", 'contract_amount IS NOT NULL', ...buildSocrataDateClauses('start_date', dateRange.period)];
   const kw = [q, TOPIC_MAP[topic]?.keywords?.split(' ')[0] || ''].filter(Boolean).join(' ').replace(/['"\\;]/g, '').trim().toUpperCase();
   if (kw) {
     clauses.push(`(upper(short_title) like '%${kw}%' OR upper(agency_name) like '%${kw}%' OR upper(vendor_name) like '%${kw}%')`);
   }
+  const where = clauses.join(' AND ');
   const order = sort === 'value_desc' ? 'contract_amount DESC' : 'start_date DESC';
-  const params = new URLSearchParams({ $where: clauses.join(' AND '), $order: order, $limit: String(safeLimit) });
-  const resp = await fetchImpl(`${NYC_CROL_URL}?${params.toString()}`, {
-    headers: { Accept: 'application/json', 'User-Agent': 'AgentMineCivic/0.2 (+https://civic.agentmine.org)' },
+  const rowsParams = new URLSearchParams({ $where: where, $order: order, $limit: String(safeLimit), $offset: String(safeOffset) });
+  const isDirect = `(upper(selection_method_description) like '%SOLE%' OR upper(selection_method_description) like '%DIRECT%' OR upper(selection_method_description) like '%NEGOTIATED%')`;
+  const aggParams = new URLSearchParams({
+    $select: `count(*) as total_count, sum(contract_amount) as total_value, sum(case(${isDirect}, 1, true, 0)) as direct_count`,
+    $where: where,
   });
-  if (!resp.ok) throw new Error(`NYC Open Data returned HTTP ${resp.status}`);
-  const rows = await resp.json();
+  const monthlyParams = new URLSearchParams({
+    $select: 'date_trunc_ym(start_date) as month, count(*) as count, sum(contract_amount) as contracted',
+    $where: `${where} AND start_date IS NOT NULL`,
+    $group: 'month',
+    $order: 'month ASC',
+    $limit: '60',
+  });
+
+  const [rows, aggRows, monthlyRows] = await Promise.all([
+    fetchJsonSafe(`${NYC_CROL_URL}?${rowsParams.toString()}`, { fetchImpl, timeoutMs: 8000 }),
+    fetchJsonSafe(`${NYC_CROL_URL}?${aggParams.toString()}`, { fetchImpl, timeoutMs: 6500 }).catch(() => null),
+    fetchJsonSafe(`${NYC_CROL_URL}?${monthlyParams.toString()}`, { fetchImpl, timeoutMs: 6500 }).catch(() => null),
+  ]);
+
   const normalized = (Array.isArray(rows) ? rows : []).map((r) => {
     const val = Number(r.contract_amount) || 0;
     const reqId = String(r.request_id || r.pin || 'NYC-AWARD');
@@ -449,29 +495,125 @@ export async function fetchNycContracts({ topic = 'all', q = '', limit = 25, sor
   }
   const analyzed = normalized.map((c) => analyzeGlobalAwardSignals(c, { providerCounts, largeThreshold: 1_000_000 }));
   if (sort === 'attention_desc') analyzed.sort((a, b) => b.attention_score - a.attention_score || b.value - a.value);
+  const { contracts: enriched, efficiency } = enrichAndSummarizeEfficiency(analyzed, { currency: 'USD' });
+  const sampleSummary = computeCivicSummary(enriched);
+  const agg = Array.isArray(aggRows) && aggRows[0] ? aggRows[0] : null;
+  const totalCount = agg ? Math.round(Number(agg.total_count) || 0) : sampleSummary.total_contracts;
+  const totalVal = agg ? Number(agg.total_value) || 0 : sampleSummary.total_cop;
+  const directCount = agg ? Math.round(Number(agg.direct_count) || 0) : sampleSummary.direct_count;
+
+  const timeline =
+    Array.isArray(monthlyRows) && monthlyRows.length
+      ? monthlyRows.filter((m) => m.month).map((m) => ({
+          month: String(m.month).slice(0, 7),
+          count: Math.round(Number(m.count) || 0),
+          contracted: Number(m.contracted) || 0,
+          paid: 0,
+        }))
+      : buildMonthlyTimelineFromContracts(enriched);
+
   return {
     source: 'NYC Open Data — City Record Online Procurement (data.cityofnewyork.us)',
     currency: 'USD',
+    period: dateRange,
     fetched_at: new Date().toISOString(),
-    summary: computeCivicSummary(analyzed),
-    contracts: analyzed,
+    pagination: { limit: safeLimit, offset: safeOffset, returned: enriched.length, total_records: totalCount, has_more: safeOffset + enriched.length < totalCount },
+    summary: {
+      ...sampleSummary,
+      is_exact_total: Boolean(agg),
+      sample_count: enriched.length,
+      total_contracts: totalCount,
+      total_cop: totalVal,
+      total_paid_cop: 0,
+      paid_pct: 0,
+      direct_count: directCount,
+      direct_pct: totalCount > 0 ? Math.round((directCount / totalCount) * 1000) / 10 : 0,
+    },
+    timeline,
+    efficiency,
+    contracts: enriched,
   };
 }
 
-export async function fetchChicagoContracts({ topic = 'all', q = '', limit = 25, sort = 'date_desc', fetchImpl = fetch } = {}) {
-  const safeLimit = Math.max(1, Math.min(50, Math.round(Number(limit) || 25)));
-  const clauses = ['approval_date IS NOT NULL', 'award_amount > 0'];
+export async function fetchNycOverview({ period = '2026', q = '', fetchImpl = fetch } = {}) {
+  const dateRange = getDateRangeForPeriod(period);
+  const clauses = ["section_name = 'Procurement'", 'contract_amount IS NOT NULL', ...buildSocrataDateClauses('start_date', dateRange.period)];
+  const cleanQ = String(q || '').replace(/['"\\;]/g, '').trim().toUpperCase();
+  if (cleanQ) clauses.push(`(upper(short_title) like '%${cleanQ}%' OR upper(agency_name) like '%${cleanQ}%' OR upper(vendor_name) like '%${cleanQ}%')`);
+  const baseWhere = clauses.join(' AND ');
+  const isDirect = `(upper(selection_method_description) like '%SOLE%' OR upper(selection_method_description) like '%DIRECT%' OR upper(selection_method_description) like '%NEGOTIATED%')`;
+  const isMayor = `(upper(agency_name) like '%MAYOR%' OR upper(agency_name) like '%ADMIN%' OR upper(agency_name) like '%CITYWIDE%')`;
+  const isAnimal = `(upper(short_title) like '%ANIMAL%' OR upper(short_title) like '%VETERINAR%' OR upper(short_title) like '%SHELTER%')`;
+  const isInfra = `(upper(short_title) like '%INFRASTRUCT%' OR upper(short_title) like '%CONSTRUCT%' OR upper(short_title) like '%ROAD%' OR upper(short_title) like '%BRIDGE%' OR upper(agency_name) like '%TRANSPORT%' OR upper(agency_name) like '%DESIGN AND CONSTRUCTION%')`;
+  const isHealth = `(upper(short_title) like '%HEALTH%' OR upper(short_title) like '%MEDICAL%' OR upper(short_title) like '%SCHOOL%' OR upper(agency_name) like '%HEALTH%' OR upper(agency_name) like '%EDUCATION%')`;
+
+  const params = new URLSearchParams({
+    $select: [
+      'count(*) as all_count', 'sum(contract_amount) as all_val', `sum(case(${isDirect}, 1, true, 0)) as all_direct`,
+      `sum(case(${isMayor}, 1, true, 0)) as alc_count`, `sum(case(${isMayor}, contract_amount, true, 0)) as alc_val`, `sum(case(${isMayor} AND ${isDirect}, 1, true, 0)) as alc_direct`,
+      `sum(case(${isAnimal}, 1, true, 0)) as ani_count`, `sum(case(${isAnimal}, contract_amount, true, 0)) as ani_val`, `sum(case(${isAnimal} AND ${isDirect}, 1, true, 0)) as ani_direct`,
+      `sum(case(${isInfra}, 1, true, 0)) as obr_count`, `sum(case(${isInfra}, contract_amount, true, 0)) as obr_val`, `sum(case(${isInfra} AND ${isDirect}, 1, true, 0)) as obr_direct`,
+      `sum(case(${isHealth}, 1, true, 0)) as sal_count`, `sum(case(${isHealth}, contract_amount, true, 0)) as sal_val`, `sum(case(${isHealth} AND ${isDirect}, 1, true, 0)) as sal_direct`,
+    ].join(', '),
+    $where: baseWhere,
+  });
+
+  const rows = await fetchJsonSafe(`${NYC_CROL_URL}?${params.toString()}`, { fetchImpl, timeoutMs: 8000 });
+  const row = (Array.isArray(rows) && rows[0]) || {};
+  const makeCat = (topic, label_es, label_en, prefix) => {
+    const count = Math.round(Number(row[`${prefix}_count`]) || 0);
+    const contracted = Number(row[`${prefix}_val`]) || 0;
+    const directCount = Math.round(Number(row[`${prefix}_direct`]) || 0);
+    return { topic, label_es, label_en, count, contracted, paid: 0, paid_pct: 0, direct_count: directCount, direct_pct: count > 0 ? Math.round((directCount / count) * 1000) / 10 : 0 };
+  };
+  return {
+    source: 'NYC Open Data — Live SoQL Aggregation',
+    currency: 'USD',
+    period: dateRange,
+    fetched_at: new Date().toISOString(),
+    categories: [
+      makeCat('all', 'Todo (Ciudad)', 'All Agencies', 'all'),
+      makeCat('alcaldia', 'Alcaldía / Admin', 'City / Admin', 'alc'),
+      makeCat('bienestar-animal', 'Bienestar Animal', 'Animal Welfare', 'ani'),
+      makeCat('infrastructure', 'Obras', 'Infrastructure', 'obr'),
+      makeCat('health', 'Salud y Ed.', 'Health & Ed.', 'sal'),
+    ],
+    resource_origins: [],
+    spending_destinations: [],
+  };
+}
+
+export async function fetchChicagoContracts({ topic = 'all', q = '', period = '2026', limit = 30, offset = 0, sort = 'date_desc', fetchImpl = fetch } = {}) {
+  const safeLimit = Math.max(1, Math.min(80, Math.round(Number(limit) || 30)));
+  const safeOffset = Math.max(0, Math.round(Number(offset) || 0));
+  const dateRange = getDateRangeForPeriod(period);
+  const clauses = ['approval_date IS NOT NULL', 'award_amount > 0', ...buildSocrataDateClauses('approval_date', dateRange.period)];
   const kw = [q, TOPIC_MAP[topic]?.keywords?.split(' ')[0] || ''].filter(Boolean).join(' ').replace(/['"\\;]/g, '').trim().toUpperCase();
   if (kw) {
     clauses.push(`(upper(purchase_order_description) like '%${kw}%' OR upper(department) like '%${kw}%' OR upper(vendor_name) like '%${kw}%')`);
   }
+  const where = clauses.join(' AND ');
   const order = sort === 'value_desc' ? 'award_amount DESC' : 'approval_date DESC';
-  const params = new URLSearchParams({ $where: clauses.join(' AND '), $order: order, $limit: String(safeLimit) });
-  const resp = await fetchImpl(`${CHICAGO_CONTRACTS_URL}?${params.toString()}`, {
-    headers: { Accept: 'application/json', 'User-Agent': 'AgentMineCivic/0.2 (+https://civic.agentmine.org)' },
+  const rowsParams = new URLSearchParams({ $where: where, $order: order, $limit: String(safeLimit), $offset: String(safeOffset) });
+  const isDirect = `(upper(contract_type) like '%SOLE%' OR upper(contract_type) like '%DIRECT%' OR upper(contract_type) like '%NON-COMPETITIVE%')`;
+  const aggParams = new URLSearchParams({
+    $select: `count(*) as total_count, sum(award_amount) as total_value, sum(case(${isDirect}, 1, true, 0)) as direct_count`,
+    $where: where,
   });
-  if (!resp.ok) throw new Error(`Chicago Open Data returned HTTP ${resp.status}`);
-  const rows = await resp.json();
+  const monthlyParams = new URLSearchParams({
+    $select: 'date_trunc_ym(approval_date) as month, count(*) as count, sum(award_amount) as contracted',
+    $where: where,
+    $group: 'month',
+    $order: 'month ASC',
+    $limit: '60',
+  });
+
+  const [rows, aggRows, monthlyRows] = await Promise.all([
+    fetchJsonSafe(`${CHICAGO_CONTRACTS_URL}?${rowsParams.toString()}`, { fetchImpl, timeoutMs: 8000 }),
+    fetchJsonSafe(`${CHICAGO_CONTRACTS_URL}?${aggParams.toString()}`, { fetchImpl, timeoutMs: 6500 }).catch(() => null),
+    fetchJsonSafe(`${CHICAGO_CONTRACTS_URL}?${monthlyParams.toString()}`, { fetchImpl, timeoutMs: 6500 }).catch(() => null),
+  ]);
+
   const normalized = (Array.isArray(rows) ? rows : []).map((r) => {
     const val = Number(r.award_amount) || 0;
     const id = String(r.purchase_order_contract_number || r.specification_number || 'CHI-CONTRACT');
@@ -510,12 +652,91 @@ export async function fetchChicagoContracts({ topic = 'all', q = '', limit = 25,
   }
   const analyzed = normalized.map((c) => analyzeGlobalAwardSignals(c, { providerCounts, largeThreshold: 1_000_000 }));
   if (sort === 'attention_desc') analyzed.sort((a, b) => b.attention_score - a.attention_score || b.value - a.value);
+  const { contracts: enriched, efficiency } = enrichAndSummarizeEfficiency(analyzed, { currency: 'USD' });
+  const sampleSummary = computeCivicSummary(enriched);
+  const agg = Array.isArray(aggRows) && aggRows[0] ? aggRows[0] : null;
+  const totalCount = agg ? Math.round(Number(agg.total_count) || 0) : sampleSummary.total_contracts;
+  const totalVal = agg ? Number(agg.total_value) || 0 : sampleSummary.total_cop;
+  const directCount = agg ? Math.round(Number(agg.direct_count) || 0) : sampleSummary.direct_count;
+
+  const timeline =
+    Array.isArray(monthlyRows) && monthlyRows.length
+      ? monthlyRows.filter((m) => m.month).map((m) => ({
+          month: String(m.month).slice(0, 7),
+          count: Math.round(Number(m.count) || 0),
+          contracted: Number(m.contracted) || 0,
+          paid: 0,
+        }))
+      : buildMonthlyTimelineFromContracts(enriched);
+
   return {
     source: 'City of Chicago Open Data — Municipal Contracts (data.cityofchicago.org)',
     currency: 'USD',
+    period: dateRange,
     fetched_at: new Date().toISOString(),
-    summary: computeCivicSummary(analyzed),
-    contracts: analyzed,
+    pagination: { limit: safeLimit, offset: safeOffset, returned: enriched.length, total_records: totalCount, has_more: safeOffset + enriched.length < totalCount },
+    summary: {
+      ...sampleSummary,
+      is_exact_total: Boolean(agg),
+      sample_count: enriched.length,
+      total_contracts: totalCount,
+      total_cop: totalVal,
+      total_paid_cop: 0,
+      paid_pct: 0,
+      direct_count: directCount,
+      direct_pct: totalCount > 0 ? Math.round((directCount / totalCount) * 1000) / 10 : 0,
+    },
+    timeline,
+    efficiency,
+    contracts: enriched,
+  };
+}
+
+export async function fetchChicagoOverview({ period = '2026', q = '', fetchImpl = fetch } = {}) {
+  const dateRange = getDateRangeForPeriod(period);
+  const clauses = ['approval_date IS NOT NULL', 'award_amount > 0', ...buildSocrataDateClauses('approval_date', dateRange.period)];
+  const cleanQ = String(q || '').replace(/['"\\;]/g, '').trim().toUpperCase();
+  if (cleanQ) clauses.push(`(upper(purchase_order_description) like '%${cleanQ}%' OR upper(department) like '%${cleanQ}%' OR upper(vendor_name) like '%${cleanQ}%')`);
+  const baseWhere = clauses.join(' AND ');
+  const isDirect = `(upper(contract_type) like '%SOLE%' OR upper(contract_type) like '%DIRECT%')`;
+  const isMayor = `(upper(department) like '%MAYOR%' OR upper(department) like '%FINANCE%' OR upper(department) like '%ADMIN%')`;
+  const isAnimal = `(upper(purchase_order_description) like '%ANIMAL%' OR upper(department) like '%ANIMAL%' OR upper(purchase_order_description) like '%VETERINAR%')`;
+  const isInfra = `(upper(purchase_order_description) like '%CONSTRUCT%' OR upper(purchase_order_description) like '%STREET%' OR upper(department) like '%TRANSPORT%' OR upper(department) like '%WATER%')`;
+  const isHealth = `(upper(department) like '%HEALTH%' OR upper(purchase_order_description) like '%MEDICAL%' OR upper(purchase_order_description) like '%EDUCATION%')`;
+
+  const params = new URLSearchParams({
+    $select: [
+      'count(*) as all_count', 'sum(award_amount) as all_val', `sum(case(${isDirect}, 1, true, 0)) as all_direct`,
+      `sum(case(${isMayor}, 1, true, 0)) as alc_count`, `sum(case(${isMayor}, award_amount, true, 0)) as alc_val`, `sum(case(${isMayor} AND ${isDirect}, 1, true, 0)) as alc_direct`,
+      `sum(case(${isAnimal}, 1, true, 0)) as ani_count`, `sum(case(${isAnimal}, award_amount, true, 0)) as ani_val`, `sum(case(${isAnimal} AND ${isDirect}, 1, true, 0)) as ani_direct`,
+      `sum(case(${isInfra}, 1, true, 0)) as obr_count`, `sum(case(${isInfra}, award_amount, true, 0)) as obr_val`, `sum(case(${isInfra} AND ${isDirect}, 1, true, 0)) as obr_direct`,
+      `sum(case(${isHealth}, 1, true, 0)) as sal_count`, `sum(case(${isHealth}, award_amount, true, 0)) as sal_val`, `sum(case(${isHealth} AND ${isDirect}, 1, true, 0)) as sal_direct`,
+    ].join(', '),
+    $where: baseWhere,
+  });
+
+  const rows = await fetchJsonSafe(`${CHICAGO_CONTRACTS_URL}?${params.toString()}`, { fetchImpl, timeoutMs: 8000 });
+  const row = (Array.isArray(rows) && rows[0]) || {};
+  const makeCat = (topic, label_es, label_en, prefix) => {
+    const count = Math.round(Number(row[`${prefix}_count`]) || 0);
+    const contracted = Number(row[`${prefix}_val`]) || 0;
+    const directCount = Math.round(Number(row[`${prefix}_direct`]) || 0);
+    return { topic, label_es, label_en, count, contracted, paid: 0, paid_pct: 0, direct_count: directCount, direct_pct: count > 0 ? Math.round((directCount / count) * 1000) / 10 : 0 };
+  };
+  return {
+    source: 'Chicago Open Data — Live SoQL Aggregation',
+    currency: 'USD',
+    period: dateRange,
+    fetched_at: new Date().toISOString(),
+    categories: [
+      makeCat('all', 'Todo (Ciudad)', 'All Departments', 'all'),
+      makeCat('alcaldia', 'Alcaldía / Admin', 'Mayor / Admin', 'alc'),
+      makeCat('bienestar-animal', 'Bienestar Animal', 'Animal Care', 'ani'),
+      makeCat('infrastructure', 'Obras', 'Infrastructure', 'obr'),
+      makeCat('health', 'Salud y Ed.', 'Health & Ed.', 'sal'),
+    ],
+    resource_origins: [],
+    spending_destinations: [],
   };
 }
 
@@ -523,24 +744,34 @@ export async function fetchUsaSpendingContracts({
   place = 'austin',
   topic = 'all',
   q = '',
-  limit = 25,
+  period = '2026',
+  limit = 30,
+  offset = 0,
   sort = 'date_desc',
   fetchImpl = fetch,
 } = {}) {
   const slug = slugify(place || 'new-york');
   if (slug === 'new-york' || slug === 'nyc') {
-    return fetchNycContracts({ topic, q, limit, sort, fetchImpl });
+    return fetchNycContracts({ topic, q, period, limit, offset, sort, fetchImpl });
   }
   if (slug === 'chicago') {
-    return fetchChicagoContracts({ topic, q, limit, sort, fetchImpl });
+    return fetchChicagoContracts({ topic, q, period, limit, offset, sort, fetchImpl });
   }
 
-  const safeLimit = Math.max(1, Math.min(50, Math.round(Number(limit) || 25)));
+  const safeLimit = Math.max(1, Math.min(50, Math.round(Number(limit) || 30)));
+  const safeOffset = Math.max(0, Math.round(Number(offset) || 0));
+  const page = Math.floor(safeOffset / safeLimit) + 1;
+  const dateRange = getDateRangeForPeriod(period);
   const placeInfo = US_PLACES[slug] || { city: titleCaseSlug(slug), label: titleCaseSlug(slug) };
 
   const filters = {
     award_type_codes: ['A', 'B', 'C', 'D'],
-    time_period: [{ start_date: '2025-01-01', end_date: '2027-12-31' }],
+    time_period: [
+      {
+        start_date: dateRange.startDate || '2022-01-01',
+        end_date: dateRange.endDate || '2027-12-31',
+      },
+    ],
   };
 
   if (placeInfo.city && placeInfo.state) {
@@ -571,7 +802,7 @@ export async function fetchUsaSpendingContracts({
     ],
     filters,
     limit: safeLimit,
-    page: 1,
+    page,
     sort: sort === 'value_desc' ? 'Award Amount' : 'Start Date',
     order: 'desc',
   };
@@ -581,10 +812,10 @@ export async function fetchUsaSpendingContracts({
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      'User-Agent': 'AgentMineCivic/0.2 (+https://civic.agentmine.org)',
+      'User-Agent': 'AgentMineCivic/0.3 (+https://civic.agentmine.org)',
     },
     body: JSON.stringify(payload),
-    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(5500) : undefined,
+    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6500) : undefined,
   });
 
   if (!resp.ok) {
@@ -646,13 +877,26 @@ export async function fetchUsaSpendingContracts({
   if (sort === 'attention_desc') {
     analyzed.sort((a, b) => b.attention_score - a.attention_score || b.value - a.value);
   }
+  const { contracts: enriched, efficiency } = enrichAndSummarizeEfficiency(analyzed, { currency: 'USD' });
+  const sampleSummary = computeCivicSummary(enriched);
+  const hasNext = Boolean(json?.page_metadata?.hasNext);
 
   return {
     source: 'USAspending.gov — Official US Treasury Federal Awards',
     currency: 'USD',
+    period: dateRange,
     fetched_at: new Date().toISOString(),
-    summary: computeCivicSummary(analyzed),
-    contracts: analyzed,
+    pagination: {
+      limit: safeLimit,
+      offset: safeOffset,
+      returned: enriched.length,
+      total_records: hasNext ? safeOffset + enriched.length + 1 : safeOffset + enriched.length,
+      has_more: hasNext,
+    },
+    summary: { ...sampleSummary, is_exact_total: false, sample_count: enriched.length, total_paid_cop: 0, paid_pct: 0 },
+    timeline: buildMonthlyTimelineFromContracts(enriched),
+    efficiency,
+    contracts: enriched,
   };
 }
 
@@ -661,14 +905,19 @@ export async function fetchWorldBankContracts({
   place = 'all',
   topic = 'all',
   q = '',
-  limit = 25,
+  period = '2026',
+  limit = 30,
+  offset = 0,
   sort = 'date_desc',
   fetchImpl = fetch,
 } = {}) {
-  const safeLimit = Math.max(1, Math.min(40, Math.round(Number(limit) || 25)));
+  const safeLimit = Math.max(1, Math.min(40, Math.round(Number(limit) || 30)));
+  const safeOffset = Math.max(0, Math.round(Number(offset) || 0));
+  const dateRange = getDateRangeForPeriod(period);
   const params = new URLSearchParams({
     format: 'json',
     rows: String(safeLimit),
+    os: String(safeOffset),
   });
 
   const code = String(country || 'global').toUpperCase();
@@ -685,7 +934,7 @@ export async function fetchWorldBankContracts({
   const resp = await fetchImpl(`${WORLDBANK_PROC_URL}?${params.toString()}`, {
     headers: {
       Accept: 'application/json',
-      'User-Agent': 'AgentMineCivic/0.2 (+https://civic.agentmine.org)',
+      'User-Agent': 'AgentMineCivic/0.3 (+https://civic.agentmine.org)',
     },
   });
 
@@ -695,6 +944,7 @@ export async function fetchWorldBankContracts({
 
   const json = await resp.json();
   const rows = Array.isArray(json?.procnotices) ? json.procnotices : [];
+  const totalCount = Math.round(Number(json?.total) || rows.length);
 
   const normalized = rows.map((r) => {
     const id = String(r.id || r.bid_reference_no || 'WB-NOTICE');
@@ -740,13 +990,19 @@ export async function fetchWorldBankContracts({
   if (sort === 'attention_desc') {
     analyzed.sort((a, b) => b.attention_score - a.attention_score);
   }
+  const { contracts: enriched, efficiency } = enrichAndSummarizeEfficiency(analyzed, { currency: 'USD' });
+  const sampleSummary = computeCivicSummary(enriched);
 
   return {
     source: 'World Bank International Public Procurement (170+ Countries)',
     currency: 'USD',
+    period: dateRange,
     fetched_at: new Date().toISOString(),
-    summary: computeCivicSummary(analyzed),
-    contracts: analyzed,
+    pagination: { limit: safeLimit, offset: safeOffset, returned: enriched.length, total_records: totalCount, has_more: safeOffset + enriched.length < totalCount },
+    summary: { ...sampleSummary, is_exact_total: Boolean(json?.total), sample_count: enriched.length, total_contracts: totalCount, total_paid_cop: 0, paid_pct: 0 },
+    timeline: buildMonthlyTimelineFromContracts(enriched),
+    efficiency,
+    contracts: enriched,
   };
 }
 
@@ -756,7 +1012,9 @@ export async function fetchCivicData({
   topic = 'all',
   lens = '',
   q = '',
+  period = '2026',
   limit = 30,
+  offset = 0,
   sort = 'date_desc',
   fetchImpl = fetch,
 } = {}) {
@@ -779,7 +1037,9 @@ export async function fetchCivicData({
       city: displayPlace,
       lens: resolvedLens,
       q,
+      period,
       limit,
+      offset,
       sort,
       fetchImpl,
     });
@@ -789,7 +1049,9 @@ export async function fetchCivicData({
       place: p,
       topic: t,
       q,
+      period,
       limit,
+      offset,
       sort,
       fetchImpl,
     });
@@ -799,7 +1061,9 @@ export async function fetchCivicData({
       place: p,
       topic: t,
       q,
+      period,
       limit,
+      offset,
       sort,
       fetchImpl,
     });
@@ -822,5 +1086,76 @@ export async function fetchCivicData({
             : `/${c}/${p}`,
     },
     ...data,
+  };
+}
+
+/**
+ * Unified Multi-Category Overview endpoint (/api/overview):
+ * Returns the full category comparison matrix (exact counts, contracted, paid %, direct %)
+ * for ANY city/country so users see all categories in one table instead of clicking tab-by-tab.
+ */
+export async function fetchCivicOverview({
+  country = 'co',
+  place = 'popayan',
+  period = '2026',
+  q = '',
+  fetchImpl = fetch,
+} = {}) {
+  const c = slugify(country || 'co') || 'co';
+  const p = slugify(place || (c === 'co' ? 'popayan' : c === 'us' ? 'new-york' : 'all'));
+  const displayPlace = getPlaceDisplayName(c, p);
+
+  if (c === 'co') {
+    const ov = await fetchSecopOverview({ city: displayPlace, period, q, fetchImpl });
+    return { country: c, place: p, display_place: displayPlace, ...ov };
+  }
+  if (c === 'us' && (p === 'new-york' || p === 'nyc')) {
+    const ov = await fetchNycOverview({ period, q, fetchImpl });
+    return { country: c, place: p, display_place: displayPlace, ...ov };
+  }
+  if (c === 'us' && p === 'chicago') {
+    const ov = await fetchChicagoOverview({ period, q, fetchImpl });
+    return { country: c, place: p, display_place: displayPlace, ...ov };
+  }
+
+  // Universal fallback for other US / Global jurisdictions: summarize top categories in parallel
+  const topics = [
+    ['all', 'Todo', 'All'],
+    ['infrastructure', 'Obras', 'Infrastructure'],
+    ['health', 'Salud y Ed.', 'Health & Ed.'],
+    ['bienestar-animal', 'Bienestar Animal', 'Animal Welfare'],
+  ];
+  const results = await Promise.all(
+    topics.map(async ([topic, label_es, label_en]) => {
+      try {
+        const d = await fetchCivicData({ country: c, place: p, topic, period, q, limit: 25, fetchImpl });
+        return {
+          topic,
+          label_es,
+          label_en,
+          count: d.summary?.total_contracts || 0,
+          contracted: d.summary?.total_cop || 0,
+          paid: d.summary?.total_paid_cop || 0,
+          paid_pct: d.summary?.paid_pct || 0,
+          direct_count: d.summary?.direct_count || 0,
+          direct_pct: d.summary?.direct_pct || 0,
+        };
+      } catch {
+        return { topic, label_es, label_en, count: 0, contracted: 0, paid: 0, paid_pct: 0, direct_count: 0, direct_pct: 0 };
+      }
+    })
+  );
+
+  return {
+    country: c,
+    place: p,
+    display_place: displayPlace,
+    source: COUNTRY_META[c]?.source || 'Global Open Procurement',
+    currency: COUNTRY_META[c]?.currency || 'USD',
+    period: getDateRangeForPeriod(period),
+    fetched_at: new Date().toISOString(),
+    categories: results,
+    resource_origins: [],
+    spending_destinations: [],
   };
 }

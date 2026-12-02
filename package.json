@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "wrangler dev --local",
     "deploy": "wrangler deploy",
-    "check": "node --check src/secop.js && node --check src/global-gov.js && node --check src/ai-auditor.js && node --check src/ui.js && node --check src/index.js && node -e \"import('./src/index.js').then(async ({default:w})=>{const h=await (await w.fetch(new Request('https://civic.agentmine.org/co/popayan'),{})).text();const m=h.match(/<script>([\\s\\S]*?)<\\/script>/);if(!m)throw new Error('No inline script');new Function(m[1]);console.log('Inline script OK:',m[1].length,'bytes');})\"",
+    "check": "node --check src/analytics.js && node --check src/secop.js && node --check src/global-gov.js && node --check src/ai-auditor.js && node --check src/ui.js && node --check src/index.js && node -e \"import('./src/index.js').then(async ({default:w})=>{const h=await (await w.fetch(new Request('https://civic.agentmine.org/co/popayan'),{})).text();const m=h.match(/<script>([\\s\\S]*?)<\\/script>/);if(!m)throw new Error('No inline script');new Function(m[1]);console.log('Inline script OK:',m[1].length,'bytes');})\"",
     "test": "node --test tests/*.test.mjs"
   }
 }

@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  analyzeOpsCompensation,
+  classifySpendingBucket,
+  enrichAndSummarizeEfficiency,
+  getDateRangeForPeriod,
+  parseDurationMonths,
+} from '../src/analytics.js';
+import {
   parseCivicRoute,
   resolveNaturalQuery,
 } from '../src/global-gov.js';
@@ -9,6 +16,8 @@ import {
   analyzeContractSignals,
   buildSecopWhereClause,
   computeCivicSummary,
+  fetchSecopContracts,
+  fetchSecopOverview,
   normalizeSecopContract,
 } from '../src/secop.js';
 
@@ -176,4 +185,128 @@ test('Worker serves civic.agentmine.org with all 4 designs, redirects legacy hos
   const auditUs = await auditUsRes.json();
   assert.equal(auditUs.ok, true);
   assert.match(auditUs.audit.disclaimer, /USAspending\.gov/);
+});
+
+test('analytics classifies CAPEX vs Mission vs Admin/OPS and computes individual OPS SMLMV rates without flagging companies', () => {
+  const dr = getDateRangeForPeriod('2026');
+  assert.equal(dr.startDate, '2026-01-01');
+  assert.equal(dr.endDate, '2027-01-01');
+
+  assert.equal(parseDurationMonths({ duration: '11 Mes(es)' }), 11);
+  assert.equal(parseDurationMonths({ duration: '90 Dia(s)' }), 3);
+
+  const indOps = {
+    id: 'OPS-1',
+    currency: 'COP',
+    contract_type: 'Prestación de servicios',
+    modality: 'Contratación directa',
+    provider: 'JUAN CARLOS PEREZ GOMEZ',
+    object: 'Prestar servicios profesionales de apoyo a la gestión administrativa en bienestar animal',
+    duration: '10 Mes(es)',
+    signed_at: '2026-01-15',
+    value: 120_000_000,
+    value_cop: 120_000_000,
+  };
+  const companyVet = {
+    id: 'VET-1',
+    currency: 'COP',
+    contract_type: 'Prestación de servicios',
+    modality: 'Selección abreviada',
+    provider: 'CLINICA VETERINARIA CAUCA S.A.S',
+    object: 'Suministro de alimento concentrado y jornadas de esterilización y vacunación canina',
+    duration: '85 Dia(s)',
+    signed_at: '2026-02-01',
+    value: 400_000_000,
+    value_cop: 400_000_000,
+  };
+  const roadWork = {
+    id: 'OBRA-1',
+    currency: 'COP',
+    contract_type: 'Obra',
+    modality: 'Licitación pública',
+    provider: 'CONSTRUCTORA SUR LTDA',
+    object: 'Construcción y pavimentación de vía urbana',
+    duration: '6 Mes(es)',
+    signed_at: '2026-03-01',
+    value: 500_000_000,
+    value_cop: 500_000_000,
+  };
+
+  assert.equal(classifySpendingBucket(indOps).bucket, 'admin_ops');
+  assert.equal(classifySpendingBucket(companyVet).bucket, 'mission');
+  assert.equal(classifySpendingBucket(roadWork).bucket, 'capex');
+
+  const compInd = analyzeOpsCompensation(indOps);
+  assert.equal(compInd.is_individual_ops, true);
+  assert.equal(compInd.monthly_rate, 12_000_000);
+  assert.equal(compInd.reference_unit, 'SMLMV');
+  assert.ok(compInd.reference_multiple > 8);
+  assert.equal(compInd.market_flag, true);
+
+  // Corporate veterinary operator must NOT be misclassified as an individual salary
+  const compCo = analyzeOpsCompensation(companyVet);
+  assert.equal(compCo.is_organization, true);
+  assert.equal(compCo.is_individual_ops, false);
+
+  const { efficiency } = enrichAndSummarizeEfficiency([indOps, companyVet, roadWork], { currency: 'COP' });
+  assert.equal(efficiency.sample_size, 3);
+  assert.equal(efficiency.ops_summary.individual_count, 1);
+  assert.equal(efficiency.ops_summary.above_market_count, 1);
+  assert.equal(efficiency.ops_summary.median_monthly, 12_000_000);
+});
+
+test('fetchSecopContracts and fetchSecopOverview return exact aggregated totals, pagination, timeline, and category matrix', async () => {
+  const mockFetch = async (url) => {
+    const u = String(url);
+    if (u.includes('all_count')) {
+      return new Response(
+        JSON.stringify([
+          {
+            all_count: '14962', all_val: '1358977792022', all_paid: '470348279774', all_direct: '12777',
+            alc_count: '4290', alc_val: '187166129066', alc_paid: '0', alc_direct: '4160',
+            ani_count: '67', ani_val: '3691329087', ani_paid: '840812406', ani_direct: '52',
+            obr_count: '1321', obr_val: '256401142546', obr_paid: '47055462005', obr_direct: '1247',
+            sal_count: '3679', sal_val: '598139151291', sal_paid: '286847743122', sal_direct: '2440',
+            prop_val: '346807158343', prop_paid: '224527360014',
+            inv_val: '950482458088', inv_paid: '243773159561',
+            func_val: '404466301845', func_paid: '225730902936',
+          },
+        ]),
+        { status: 200 }
+      );
+    }
+    if (u.includes('date_trunc_ym')) {
+      return new Response(
+        JSON.stringify([
+          { month: '2026-01-01T00:00:00.000', count: '40', contracted: '2500000000', paid: '900000000', direct_count: '31', direct_value: '1100000000' },
+          { month: '2026-02-01T00:00:00.000', count: '53', contracted: '2145450147', paid: '552576806', direct_count: '40', direct_value: '1000000000' },
+        ]),
+        { status: 200 }
+      );
+    }
+    return new Response(JSON.stringify([SAMPLE_RAW]), { status: 200 });
+  };
+
+  const ov = await fetchSecopOverview({ city: 'Popayán', period: '2026', fetchImpl: mockFetch });
+  assert.equal(ov.categories.length, 5);
+  assert.equal(ov.categories[0].count, 14962);
+  assert.equal(ov.categories[2].topic, 'bienestar-animal');
+  assert.equal(ov.categories[2].count, 67);
+  assert.equal(ov.resource_origins[0].label, 'Recursos Propios');
+  assert.equal(ov.spending_destinations[0].label, 'Inversión');
+
+  const data = await fetchSecopContracts({ city: 'Popayán', lens: 'bienestar_animal', period: '2026', limit: 30, offset: 0, fetchImpl: mockFetch });
+  assert.equal(data.summary.is_exact_total, true);
+  assert.equal(data.summary.total_contracts, 93);
+  assert.equal(data.pagination.has_more, true);
+  assert.equal(data.timeline.length, 2);
+  assert.equal(data.timeline[0].month, '2026-01');
+  assert.ok(data.efficiency);
+
+  // Verify UI renders period bar, intel deck, and load-more controls
+  const html = await (await worker.fetch(new Request('https://civic.agentmine.org/co/popayan?period=2025'), {})).text();
+  assert.match(html, /id="period-bar"/);
+  assert.match(html, /id="intel-deck"/);
+  assert.match(html, /id="load-more-btn"/);
+  assert.match(html, /"period":"2025"/);
 });
