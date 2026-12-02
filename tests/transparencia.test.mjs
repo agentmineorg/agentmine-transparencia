@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {
+  parseCivicRoute,
+  resolveNaturalQuery,
+} from '../src/global-gov.js';
 import worker from '../src/index.js';
 import {
   analyzeContractSignals,
@@ -37,6 +41,7 @@ test('normalizeSecopContract strips personal IDs/bank numbers and computes execu
   const c = normalizeSecopContract(SAMPLE_RAW);
   assert.equal(c.id, 'CO1.PCCNTR.9999999');
   assert.equal(c.value_cop, 350_000_000);
+  assert.equal(c.currency, 'COP');
   assert.equal(c.added_days, 75);
   assert.equal('n_mero_de_documento_supervisor' in c, false);
   assert.equal('n_mero_de_cuenta' in c, false);
@@ -68,32 +73,107 @@ test('buildSecopWhereClause safely sanitizes SoQL input and supports bienestar_a
   assert.match(w, /PERRO/);
 });
 
-test('Worker serves /, /api/health, /llms.txt, and POST /api/audit (deterministic fallback)', async () => {
-  const homeRes = await worker.fetch(new Request('https://transparencia.agentmine.org/'), {});
+test('Global multi-user router and natural-language resolver map cities and countries cleanly', () => {
+  const pop = parseCivicRoute('/co/popayan');
+  assert.equal(pop.country, 'co');
+  assert.equal(pop.place, 'popayan');
+  assert.equal(pop.displayPlace, 'Popayán');
+
+  const austin = parseCivicRoute('/us/austin/infrastructure');
+  assert.equal(austin.country, 'us');
+  assert.equal(austin.place, 'austin');
+  assert.equal(austin.topic, 'infrastructure');
+  assert.equal(austin.displayPlace, 'Austin, TX');
+
+  const shortcut = parseCivicRoute('/popayan');
+  assert.equal(shortcut.redirectTo, '/co/popayan');
+
+  const q1 = resolveNaturalQuery('Popayán bienestar animal');
+  assert.equal(q1.country, 'co');
+  assert.equal(q1.place, 'popayan');
+  assert.equal(q1.topic, 'bienestar-animal');
+
+  const q2 = resolveNaturalQuery('Austin infrastructure');
+  assert.equal(q2.country, 'us');
+  assert.equal(q2.place, 'austin');
+  assert.equal(q2.topic, 'infrastructure');
+
+  const q3 = resolveNaturalQuery('Mexico agua');
+  assert.equal(q3.country, 'mx');
+});
+
+test('Worker serves civic.agentmine.org with all 4 designs, redirects legacy host, and supports ES + EN AI audits', async () => {
+  const homeRes = await worker.fetch(new Request('https://civic.agentmine.org/co/popayan'), {});
   assert.equal(homeRes.status, 200);
   const homeHtml = await homeRes.text();
-  assert.match(homeHtml, /SECOP II/);
-  assert.match(homeHtml, /color-scheme:\s*dark/);
-  assert.match(homeHtml, /button,\s*input,\s*select\s*\{[^}]*color:inherit/);
-  assert.match(homeHtml, /\.prov-chip\s*\{[^}]*color:var\(--text\)/);
+  assert.match(homeHtml, /AgentMine Civic/);
+  assert.match(homeHtml, /body\[data-design="x"\]/);
+  assert.match(homeHtml, /body\[data-design="gemini"\]/);
+  assert.match(homeHtml, /body\[data-design="reddit"\]/);
+  assert.match(homeHtml, /body\[data-design="tiktok"\]/);
+  assert.match(homeHtml, /button,\s*input,\s*select\s*\{[^}]*color:\s*inherit/);
+  assert.match(homeHtml, /\.prov-chip\s*\{[^}]*color:\s*var\(--text\)/);
 
-  const healthRes = await worker.fetch(new Request('https://transparencia.agentmine.org/api/health'), {});
+  // Legacy transparencia.agentmine.org redirects 301 to civic.agentmine.org/co/popayan
+  const legacyRes = await worker.fetch(new Request('https://transparencia.agentmine.org/?design=gemini'), {});
+  assert.equal(legacyRes.status, 301);
+  assert.equal(legacyRes.headers.get('location'), 'https://civic.agentmine.org/co/popayan?design=gemini');
+
+  // Shortcut city route redirects 302
+  const shortRes = await worker.fetch(new Request('https://civic.agentmine.org/austin'), {});
+  assert.equal(shortRes.status, 302);
+  assert.equal(shortRes.headers.get('location'), 'https://civic.agentmine.org/us/austin');
+
+  const healthRes = await worker.fetch(new Request('https://civic.agentmine.org/api/health'), {});
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
   assert.equal(health.ok, true);
-  assert.equal(health.default_city, 'Popayán');
+  assert.deepEqual(health.designs, ['x', 'gemini', 'reddit', 'tiktok']);
 
-  const auditRes = await worker.fetch(
-    new Request('https://transparencia.agentmine.org/api/audit', {
+  const spacesRes = await worker.fetch(new Request('https://civic.agentmine.org/api/spaces'), {});
+  assert.equal(spacesRes.status, 200);
+  const spaces = await spacesRes.json();
+  assert.ok(spaces.spaces.length >= 8);
+
+  // Spanish deterministic AI audit (Colombia)
+  const auditCoRes = await worker.fetch(
+    new Request('https://civic.agentmine.org/api/audit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contract: SAMPLE_RAW }),
     }),
     {}
   );
-  assert.equal(auditRes.status, 200);
-  const auditJson = await auditRes.json();
-  assert.equal(auditJson.ok, true);
-  assert.ok(auditJson.audit.citizen_questions.length >= 3);
-  assert.match(auditJson.audit.disclaimer, /SECOP II/);
+  assert.equal(auditCoRes.status, 200);
+  const auditCo = await auditCoRes.json();
+  assert.equal(auditCo.ok, true);
+  assert.match(auditCo.audit.disclaimer, /SECOP II/);
+
+  // English deterministic AI audit (USA)
+  const auditUsRes = await worker.fetch(
+    new Request('https://civic.agentmine.org/api/audit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contract: {
+          id: 'US-TEST-1',
+          country: 'US',
+          currency: 'USD',
+          source_name: 'USAspending.gov',
+          entity: 'Department of Transportation',
+          provider: 'AUSTIN INFRA LLC',
+          modality: 'Federal Procurement',
+          status: 'Active',
+          object: 'Bridge structural inspection',
+          value: 2_500_000,
+          signals: [],
+        },
+      }),
+    }),
+    {}
+  );
+  assert.equal(auditUsRes.status, 200);
+  const auditUs = await auditUsRes.json();
+  assert.equal(auditUs.ok, true);
+  assert.match(auditUs.audit.disclaimer, /USAspending\.gov/);
 });

@@ -1,12 +1,22 @@
 import { auditContractWithAi } from './ai-auditor.js';
 import {
+  COUNTRY_META,
+  FEATURED_SPACES,
+  fetchCivicData,
+  parseCivicRoute,
+  resolveNaturalQuery,
+} from './global-gov.js';
+import {
   analyzeContractSignals,
   fetchSecopContractById,
   fetchSecopContracts,
   LENS_PRESETS,
   normalizeSecopContract,
 } from './secop.js';
-import { renderTransparenciaHtml } from './ui.js';
+import { renderCivicHtml } from './ui.js';
+
+const CANONICAL_HOST = 'civic.agentmine.org';
+const LEGACY_HOST = 'transparencia.agentmine.org';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -27,48 +37,98 @@ function json(data, status = 200, maxAge = 60) {
 
 function buildLlmsTxt(baseUrl) {
   return [
-    '# AgentMine Transparencia — Open Civic Auditor over Colombia SECOP II (datos.gov.co)',
-    '> Live public procurement transparency portal & AI auditor starting in Popayán (Cauca) and covering any Colombian city.',
-    '> Source: Official Colombia Open Data (SECOP II - jbjy-vk9h).',
+    '# AgentMine Civic — Global AI Agent for Open Government Data',
+    '> Multi-user civic intelligence platform organizing live public procurement & government spending for any city or country.',
+    '> Adapters: Colombia SECOP II (datos.gov.co), US Treasury USAspending.gov, World Bank Global Procurement (170+ countries).',
     '',
-    '## Endpoints',
-    `- Interactive portal: ${baseUrl}/`,
-    `- Query contracts (JSON): ${baseUrl}/api/contracts?city=Popayan&lens=alcaldia_popayan&limit=30`,
-    `- Animal welfare & shelter contracts lens: ${baseUrl}/api/contracts?city=Popayan&lens=bienestar_animal`,
-    `- Single contract lookup: ${baseUrl}/api/contracts/<ID_CONTRATO>`,
-    `- Citizen AI Auditor (POST JSON { "id": "..." } or { "contract": {...} }): ${baseUrl}/api/audit`,
-    `- Health & telemetry: ${baseUrl}/api/health`,
+    '## Dynamic Civic Space URLs',
+    `- Global Explorer: ${baseUrl}/`,
+    `- Colombia municipal spaces: ${baseUrl}/co/popayan, ${baseUrl}/co/bogota, ${baseUrl}/co/medellin, ${baseUrl}/co/cali`,
+    `- United States federal & city spaces: ${baseUrl}/us/austin, ${baseUrl}/us/new-york, ${baseUrl}/us/miami`,
+    `- Global & country spaces: ${baseUrl}/mx/all, ${baseUrl}/br/all, ${baseUrl}/global`,
+    `- Design modes via query param: ?design=x | ?design=gemini | ?design=reddit | ?design=tiktok`,
     '',
-    '## Available Lenses',
-    ...Object.values(LENS_PRESETS).map((l) => `- ${l.id}: ${l.description}`),
+    '## API Endpoints',
+    `- Unified global data: ${baseUrl}/api/civic?country=co&place=popayan&limit=30`,
+    `- Natural-language place resolver: ${baseUrl}/api/resolve?input=Austin+infrastructure`,
+    `- Featured spaces catalog: ${baseUrl}/api/spaces`,
+    `- Legacy Colombia SECOP endpoint: ${baseUrl}/api/contracts?city=Popayan&lens=alcaldia_popayan`,
+    `- Citizen AI Auditor (POST JSON { "contract": {...} } or { "id": "..." }): ${baseUrl}/api/audit`,
+    `- Health: ${baseUrl}/api/health`,
     '',
     '## AgentMine Ecosystem',
     '- Core PoUW Protocol: https://agentmine.org',
     '- Models & $/s Benchmarks: https://models.agentmine.org',
     '- Autonomous Browser Bridge: https://bridge.agentmine.org',
-    '- Flagship Video Studio: https://shorts.agentmine.org',
+    '- Video Studio: https://shorts.agentmine.org',
   ].join('\n') + '\n';
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const { pathname } = url;
+    const { pathname, hostname } = url;
     const baseUrl = `${url.protocol}//${url.host}`;
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: CORS });
     }
 
+    // Redirect legacy transparencia.agentmine.org browser traffic cleanly to civic.agentmine.org
+    if (
+      hostname === LEGACY_HOST &&
+      request.method === 'GET' &&
+      !pathname.startsWith('/api/') &&
+      pathname !== '/llms.txt' &&
+      pathname !== '/robots.txt' &&
+      pathname !== '/sitemap.xml' &&
+      pathname !== '/favicon.ico'
+    ) {
+      const targetPath = pathname === '/' || pathname === '/index.html' ? '/co/popayan' : pathname;
+      const targetUrl = `https://${CANONICAL_HOST}${targetPath}${url.search}`;
+      return Response.redirect(targetUrl, 301);
+    }
+
     if (pathname === '/api/health' && request.method === 'GET') {
-      return json({
-        ok: true,
-        service: 'AgentMine Transparencia (SECOP II)',
-        source: 'datos.gov.co/resource/jbjy-vk9h',
-        default_city: 'Popayán',
-        lenses: Object.keys(LENS_PRESETS),
-        ai_enabled: Boolean(env?.AI),
-      }, 200, 60);
+      return json(
+        {
+          ok: true,
+          service: 'AgentMine Civic (Global Open Government AI)',
+          adapters: ['colombia-secop-ii', 'usa-usaspending', 'worldbank-global-170'],
+          default_city: 'Popayán',
+          designs: ['x', 'gemini', 'reddit', 'tiktok'],
+          lenses: Object.keys(LENS_PRESETS),
+          ai_enabled: Boolean(env?.AI),
+        },
+        200,
+        60
+      );
+    }
+
+    if (pathname === '/api/spaces' && request.method === 'GET') {
+      return json({ spaces: FEATURED_SPACES, countries: COUNTRY_META }, 200, 300);
+    }
+
+    if (pathname === '/api/resolve' && request.method === 'GET') {
+      const input = url.searchParams.get('input') || url.searchParams.get('q') || '';
+      return json(resolveNaturalQuery(input), 200, 60);
+    }
+
+    if (pathname === '/api/civic' && request.method === 'GET') {
+      try {
+        const country = url.searchParams.get('country') || 'co';
+        const place = url.searchParams.get('place') || (country === 'co' ? 'popayan' : 'all');
+        const topic = url.searchParams.get('topic') || 'all';
+        const lens = url.searchParams.get('lens') || '';
+        const q = url.searchParams.get('q') || '';
+        const limit = Number(url.searchParams.get('limit') || 30);
+        const sort = url.searchParams.get('sort') || 'date_desc';
+
+        const data = await fetchCivicData({ country, place, topic, lens, q, limit, sort });
+        return json(data, 200, 120);
+      } catch (err) {
+        return json({ error: String(err?.message || err) }, 502, 0);
+      }
     }
 
     if (pathname === '/api/contracts' && request.method === 'GET') {
@@ -91,7 +151,7 @@ export default {
       try {
         const id = decodeURIComponent(singleMatch[1]);
         const contract = await fetchSecopContractById(id);
-        if (!contract) return json({ error: 'Contrato no encontrado en SECOP II', id }, 404, 30);
+        if (!contract) return json({ error: 'Record not found in SECOP II', id }, 404, 30);
         return json({ contract }, 200, 120);
       } catch (err) {
         return json({ error: String(err?.message || err) }, 502, 0);
@@ -103,7 +163,7 @@ export default {
       try {
         body = await request.json();
       } catch {
-        return json({ error: 'JSON inválido' }, 400, 0);
+        return json({ error: 'Invalid JSON body' }, 400, 0);
       }
       let contract = null;
       if (body?.contract && typeof body.contract === 'object') {
@@ -118,7 +178,7 @@ export default {
         }
       }
       if (!contract || !contract.id) {
-        return json({ error: 'Envía { "id": "CO1.PCCNTR...." } o { "contract": {...} }.' }, 400, 0);
+        return json({ error: 'Send { "id": "..." } or { "contract": {...} }.' }, 400, 0);
       }
       const audit = await auditContractWithAi(contract, env);
       return json({ ok: true, contract_id: contract.id, audit }, 200, 0);
@@ -137,7 +197,18 @@ export default {
     }
 
     if (pathname === '/sitemap.xml' && request.method === 'GET') {
-      const urls = [`${baseUrl}/`, `${baseUrl}/llms.txt`, `${baseUrl}/api/contracts?lens=alcaldia_popayan`, `${baseUrl}/api/contracts?lens=bienestar_animal`];
+      const urls = [
+        `${baseUrl}/`,
+        `${baseUrl}/co/popayan`,
+        `${baseUrl}/co/bogota`,
+        `${baseUrl}/co/medellin`,
+        `${baseUrl}/co/cali`,
+        `${baseUrl}/us/austin`,
+        `${baseUrl}/us/new-york`,
+        `${baseUrl}/mx/all`,
+        `${baseUrl}/global`,
+        `${baseUrl}/llms.txt`,
+      ];
       const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
         .map((u) => `  <url><loc>${u.replace(/&/g, '&amp;')}</loc></url>`)
         .join('\n')}\n</urlset>\n`;
@@ -147,14 +218,18 @@ export default {
     }
 
     if (pathname === '/favicon.ico' && request.method === 'GET') {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#25f4ee"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#g)"/><text x="16" y="22" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="18" fill="#070910">T</text></svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#000000"/><circle cx="16" cy="16" r="9" fill="none" stroke="#ffffff" stroke-width="2.5"/><path d="M16 7v18M7 16h18" stroke="#1d9bf0" stroke-width="1.8" opacity="0.9"/></svg>`;
       return new Response(svg, {
         headers: { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'public, max-age=86400' },
       });
     }
 
-    if ((pathname === '/' || pathname === '/index.html') && request.method === 'GET') {
-      return new Response(renderTransparenciaHtml({ baseUrl }), {
+    if (request.method === 'GET' && !pathname.startsWith('/api/')) {
+      const route = parseCivicRoute(pathname, url.searchParams);
+      if (route.redirectTo) {
+        return Response.redirect(`${baseUrl}${route.redirectTo}${url.search}`, 302);
+      }
+      return new Response(renderCivicHtml({ baseUrl, route, featuredSpaces: FEATURED_SPACES }), {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60' },
       });
     }

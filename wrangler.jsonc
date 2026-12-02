@@ -11,6 +11,10 @@
   },
   "routes": [
     {
+      "pattern": "civic.agentmine.org",
+      "custom_domain": true
+    },
+    {
       "pattern": "transparencia.agentmine.org",
       "custom_domain": true
     }

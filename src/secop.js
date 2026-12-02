@@ -8,27 +8,38 @@ export const SECOP_DATASET_URL = 'https://www.datos.gov.co/resource/jbjy-vk9h.js
 export const LENS_PRESETS = {
   alcaldia_popayan: {
     id: 'alcaldia_popayan',
-    label: '🏛️ Alcaldía de Popayán',
-    description: 'Contratos recientes firmados por la Alcaldía de Popayán.',
+    label: 'Mayor / City Hall',
+    label_es: 'Alcaldía',
+    description: 'Contratos recientes firmados por la alcaldía de la ciudad.',
   },
-  bienestar_animal: {
-    id: 'bienestar_animal',
-    label: '🐾 Bienestar Animal y Refugios',
-    description: 'Contratos relacionados con bienestar animal, albergues, refugios, fauna y esterilizaciones en Popayán y Cauca.',
+  all: {
+    id: 'all',
+    label: 'All Agencies',
+    label_es: 'Todas las entidades',
+    description: 'Todas las entidades públicas contratando en la ciudad.',
   },
   popayan_all: {
     id: 'popayan_all',
-    label: '📍 Todo Popayán',
-    description: 'Todas las entidades públicas contratando en Popayán.',
+    label: 'All Agencies',
+    label_es: 'Todas las entidades',
+    description: 'Todas las entidades públicas contratando en la ciudad.',
+  },
+  bienestar_animal: {
+    id: 'bienestar_animal',
+    label: 'Animal Welfare',
+    label_es: 'Bienestar Animal',
+    description: 'Contratos de bienestar animal, albergues, refugios, fauna y esterilizaciones.',
   },
   obras_infraestructura: {
     id: 'obras_infraestructura',
-    label: '🏗️ Obras e Infraestructura',
+    label: 'Infrastructure',
+    label_es: 'Obras e Infraestructura',
     description: 'Obra pública, vías, pavimentación, infraestructura y mantenimiento.',
   },
   salud_educacion: {
     id: 'salud_educacion',
-    label: '🏥 Salud y Educación',
+    label: 'Health & Education',
+    label_es: 'Salud y Educación',
     description: 'Contratos en hospitales, salud pública, colegios y educación.',
   },
 };
@@ -74,6 +85,9 @@ export function normalizeSecopContract(raw = {}) {
     entity_nit: String(raw.nit_entidad || '').trim(),
     city: String(raw.ciudad || '').trim(),
     department: String(raw.departamento || '').trim(),
+    country: 'CO',
+    currency: 'COP',
+    source_name: 'SECOP II (datos.gov.co)',
     status: String(raw.estado_contrato || 'Desconocido').trim(),
     contract_type: String(raw.tipo_de_contrato || 'Sin especificar').trim(),
     modality,
@@ -94,6 +108,8 @@ export function normalizeSecopContract(raw = {}) {
     resource_origin: String(raw.origen_de_los_recursos || '').trim(),
     spending_dest: String(raw.destino_gasto || '').trim(),
     secop_url: secopUrl,
+    source_url: secopUrl,
+    value: valueCop,
   };
 }
 
@@ -236,24 +252,57 @@ export function buildSecopWhereClause({ city = 'Popayán', lens = 'alcaldia_popa
   const cleanQ = sanitizeSoqlLiteral(q).toUpperCase();
   const clauses = ['fecha_de_firma IS NOT NULL'];
 
-  // Match Popayán with or without accent reliably using POPAY
-  const cityToken = cleanCity.includes('POPAY') ? 'POPAY' : cleanCity;
+  // Normalize accents for reliable Colombian city matching in SECOP II
+  const noAccents = cleanCity.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const cityToken = noAccents.includes('POPAY')
+    ? 'POPAY'
+    : noAccents.includes('BOGOT')
+      ? 'BOGOT'
+      : noAccents.includes('MEDELL')
+        ? 'MEDELL'
+        : noAccents.includes('CARTAGEN')
+          ? 'CARTAGENA'
+          : noAccents.includes('BARRANQUILL')
+            ? 'BARRANQUILLA'
+            : noAccents;
 
-  if (lens === 'alcaldia_popayan') {
-    clauses.push(`upper(nombre_entidad) like '%ALCALD%${cityToken}%'`);
-  } else if (lens === 'bienestar_animal') {
-    clauses.push(`(upper(ciudad) like '%${cityToken}%' OR upper(departamento) = 'CAUCA' OR upper(nombre_entidad) like '%${cityToken}%')`);
+  const normalizedLens = lens === 'mayor' || lens === 'alcaldia' ? 'alcaldia_popayan'
+    : lens === 'animal_welfare' ? 'bienestar_animal'
+    : lens === 'infrastructure' ? 'obras_infraestructura'
+    : lens === 'health_education' ? 'salud_educacion'
+    : lens;
+
+  if (normalizedLens === 'alcaldia_popayan') {
+    if (cityToken === 'BOGOT') {
+      clauses.push(`(upper(nombre_entidad) like '%ALCALD%BOGOT%' OR upper(nombre_entidad) like '%SECRETARIA DISTRITAL%' OR upper(ciudad) like '%BOGOT%')`);
+    } else if (cityToken === 'ALL' || cityToken === 'COLOMBIA' || !cityToken) {
+      clauses.push(`upper(nombre_entidad) like '%ALCALD%'`);
+    } else {
+      clauses.push(`upper(nombre_entidad) like '%ALCALD%${cityToken}%'`);
+    }
+  } else if (normalizedLens === 'bienestar_animal') {
+    if (cityToken === 'POPAY') {
+      clauses.push(`(upper(ciudad) like '%${cityToken}%' OR upper(departamento) = 'CAUCA' OR upper(nombre_entidad) like '%${cityToken}%')`);
+    } else if (cityToken && cityToken !== 'ALL' && cityToken !== 'COLOMBIA') {
+      clauses.push(`(upper(ciudad) like '%${cityToken}%' OR upper(nombre_entidad) like '%${cityToken}%')`);
+    }
     clauses.push(
       `(upper(objeto_del_contrato) like '%BIENESTAR ANIMAL%' OR upper(objeto_del_contrato) like '%ALBERGUE%ANIMAL%' OR upper(objeto_del_contrato) like '%REFUGIO%ANIMAL%' OR upper(objeto_del_contrato) like '%ESTERILIZ%CANIN%' OR upper(objeto_del_contrato) like '%PERRO%' OR upper(objeto_del_contrato) like '%FAUNA%' OR upper(objeto_del_contrato) like '%VETERINAR%' OR upper(descripcion_del_proceso) like '%BIENESTAR ANIMAL%')`
     );
-  } else if (lens === 'obras_infraestructura') {
-    clauses.push(`(upper(ciudad) like '%${cityToken}%' OR upper(nombre_entidad) like '%${cityToken}%')`);
+  } else if (normalizedLens === 'obras_infraestructura') {
+    if (cityToken && cityToken !== 'ALL' && cityToken !== 'COLOMBIA') {
+      clauses.push(`(upper(ciudad) like '%${cityToken}%' OR upper(nombre_entidad) like '%${cityToken}%')`);
+    }
     clauses.push(`(upper(tipo_de_contrato) like '%OBRA%' OR upper(objeto_del_contrato) like '%PAVIMENT%' OR upper(objeto_del_contrato) like '%INFRAESTRUCTURA%' OR upper(objeto_del_contrato) like '%CONSTRUCCI%')`);
-  } else if (lens === 'salud_educacion') {
-    clauses.push(`(upper(ciudad) like '%${cityToken}%' OR upper(nombre_entidad) like '%${cityToken}%')`);
+  } else if (normalizedLens === 'salud_educacion') {
+    if (cityToken && cityToken !== 'ALL' && cityToken !== 'COLOMBIA') {
+      clauses.push(`(upper(ciudad) like '%${cityToken}%' OR upper(nombre_entidad) like '%${cityToken}%')`);
+    }
     clauses.push(`(upper(nombre_entidad) like '%HOSPITAL%' OR upper(objeto_del_contrato) like '%SALUD%' OR upper(objeto_del_contrato) like '%EDUCACI%' OR upper(objeto_del_contrato) like '%DOCENTE%')`);
   } else {
-    clauses.push(`(upper(ciudad) like '%${cityToken}%' OR upper(nombre_entidad) like '%${cityToken}%')`);
+    if (cityToken && cityToken !== 'ALL' && cityToken !== 'COLOMBIA') {
+      clauses.push(`(upper(ciudad) like '%${cityToken}%' OR upper(nombre_entidad) like '%${cityToken}%')`);
+    }
   }
 
   if (cleanQ) {
