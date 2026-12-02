@@ -10,6 +10,8 @@
 import { computeCivicSummary, fetchSecopContracts } from './secop.js';
 
 export const USASPENDING_SEARCH_URL = 'https://api.usaspending.gov/api/v2/search/spending_by_award/';
+export const NYC_CROL_URL = 'https://data.cityofnewyork.us/resource/dg92-zbpx.json';
+export const CHICAGO_CONTRACTS_URL = 'https://data.cityofchicago.org/resource/rsxa-ify5.json';
 export const WORLDBANK_PROC_URL = 'https://search.worldbank.org/api/v2/procnotices';
 
 export const FEATURED_SPACES = [
@@ -17,9 +19,8 @@ export const FEATURED_SPACES = [
   { country: 'co', place: 'bogota', label: 'Bogotá', region: 'Colombia', source: 'SECOP II', path: '/co/bogota', lang: 'es' },
   { country: 'co', place: 'medellin', label: 'Medellín', region: 'Colombia', source: 'SECOP II', path: '/co/medellin', lang: 'es' },
   { country: 'co', place: 'cali', label: 'Cali', region: 'Colombia', source: 'SECOP II', path: '/co/cali', lang: 'es' },
-  { country: 'us', place: 'austin', label: 'Austin, TX', region: 'USA', source: 'USAspending', path: '/us/austin', lang: 'en' },
-  { country: 'us', place: 'new-york', label: 'New York, NY', region: 'USA', source: 'USAspending', path: '/us/new-york', lang: 'en' },
-  { country: 'us', place: 'miami', label: 'Miami, FL', region: 'USA', source: 'USAspending', path: '/us/miami', lang: 'en' },
+  { country: 'us', place: 'new-york', label: 'New York, NY', region: 'USA', source: 'NYC Open Data', path: '/us/new-york', lang: 'en' },
+  { country: 'us', place: 'chicago', label: 'Chicago, IL', region: 'USA', source: 'Chicago Open Data', path: '/us/chicago', lang: 'en' },
   { country: 'mx', place: 'all', label: 'México', region: 'Global', source: 'World Bank', path: '/mx/all', lang: 'es' },
   { country: 'br', place: 'all', label: 'Brasil', region: 'Global', source: 'World Bank', path: '/br/all', lang: 'es' },
   { country: 'global', place: 'all', label: 'Global', region: '170+ Countries', source: 'World Bank', path: '/global', lang: 'en' },
@@ -389,6 +390,135 @@ function analyzeGlobalAwardSignals(contract, { providerCounts = new Map(), large
   return { ...contract, attention_score: attentionScore, attention_level: attentionLevel, signals };
 }
 
+function stripHtml(s = '') {
+  return String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export async function fetchNycContracts({ topic = 'all', q = '', limit = 25, sort = 'date_desc', fetchImpl = fetch } = {}) {
+  const safeLimit = Math.max(1, Math.min(50, Math.round(Number(limit) || 25)));
+  const clauses = ["section_name = 'Procurement'", 'contract_amount IS NOT NULL'];
+  const kw = [q, TOPIC_MAP[topic]?.keywords?.split(' ')[0] || ''].filter(Boolean).join(' ').replace(/['"\\;]/g, '').trim().toUpperCase();
+  if (kw) {
+    clauses.push(`(upper(short_title) like '%${kw}%' OR upper(agency_name) like '%${kw}%' OR upper(vendor_name) like '%${kw}%')`);
+  }
+  const order = sort === 'value_desc' ? 'contract_amount DESC' : 'start_date DESC';
+  const params = new URLSearchParams({ $where: clauses.join(' AND '), $order: order, $limit: String(safeLimit) });
+  const resp = await fetchImpl(`${NYC_CROL_URL}?${params.toString()}`, {
+    headers: { Accept: 'application/json', 'User-Agent': 'AgentMineCivic/0.2 (+https://civic.agentmine.org)' },
+  });
+  if (!resp.ok) throw new Error(`NYC Open Data returned HTTP ${resp.status}`);
+  const rows = await resp.json();
+  const normalized = (Array.isArray(rows) ? rows : []).map((r) => {
+    const val = Number(r.contract_amount) || 0;
+    const reqId = String(r.request_id || r.pin || 'NYC-AWARD');
+    const title = String(r.short_title || 'NYC Procurement Award').trim();
+    const extra = stripHtml(r.additional_description_1 || '');
+    const obj = extra && extra.toLowerCase() !== title.toLowerCase() ? `${title} — ${extra}` : title;
+    const url = r.request_id ? `https://a856-cityrecord.nyc.gov/RequestDetail/${encodeURIComponent(r.request_id)}` : 'https://data.cityofnewyork.us/City-Government/City-Record-Online/dg92-zbpx';
+    return {
+      id: reqId,
+      reference: String(r.pin || reqId),
+      entity: String(r.agency_name || 'City of New York').trim(),
+      city: 'New York',
+      department: 'NY',
+      country: 'US',
+      currency: 'USD',
+      source_name: 'NYC Open Data (City Record)',
+      status: String(r.type_of_notice_description || 'Award').trim(),
+      contract_type: String(r.category_description || 'Municipal Contract').trim(),
+      modality: String(r.selection_method_description || 'Municipal Procurement').trim(),
+      modality_justification: '',
+      provider: String(r.vendor_name || 'See Notice').trim(),
+      object: obj,
+      duration: 'See notice',
+      signed_at: r.start_date ? String(r.start_date).slice(0, 10) : null,
+      ends_at: r.end_date ? String(r.end_date).slice(0, 10) : null,
+      added_days: 0,
+      value: val,
+      value_cop: val,
+      paid_cop: 0,
+      paid_pct: 0,
+      secop_url: url,
+      source_url: url,
+    };
+  });
+  const providerCounts = new Map();
+  for (const c of normalized) {
+    const k = c.provider.toLowerCase();
+    providerCounts.set(k, (providerCounts.get(k) || 0) + 1);
+  }
+  const analyzed = normalized.map((c) => analyzeGlobalAwardSignals(c, { providerCounts, largeThreshold: 1_000_000 }));
+  if (sort === 'attention_desc') analyzed.sort((a, b) => b.attention_score - a.attention_score || b.value - a.value);
+  return {
+    source: 'NYC Open Data — City Record Online Procurement (data.cityofnewyork.us)',
+    currency: 'USD',
+    fetched_at: new Date().toISOString(),
+    summary: computeCivicSummary(analyzed),
+    contracts: analyzed,
+  };
+}
+
+export async function fetchChicagoContracts({ topic = 'all', q = '', limit = 25, sort = 'date_desc', fetchImpl = fetch } = {}) {
+  const safeLimit = Math.max(1, Math.min(50, Math.round(Number(limit) || 25)));
+  const clauses = ['approval_date IS NOT NULL', 'award_amount > 0'];
+  const kw = [q, TOPIC_MAP[topic]?.keywords?.split(' ')[0] || ''].filter(Boolean).join(' ').replace(/['"\\;]/g, '').trim().toUpperCase();
+  if (kw) {
+    clauses.push(`(upper(purchase_order_description) like '%${kw}%' OR upper(department) like '%${kw}%' OR upper(vendor_name) like '%${kw}%')`);
+  }
+  const order = sort === 'value_desc' ? 'award_amount DESC' : 'approval_date DESC';
+  const params = new URLSearchParams({ $where: clauses.join(' AND '), $order: order, $limit: String(safeLimit) });
+  const resp = await fetchImpl(`${CHICAGO_CONTRACTS_URL}?${params.toString()}`, {
+    headers: { Accept: 'application/json', 'User-Agent': 'AgentMineCivic/0.2 (+https://civic.agentmine.org)' },
+  });
+  if (!resp.ok) throw new Error(`Chicago Open Data returned HTTP ${resp.status}`);
+  const rows = await resp.json();
+  const normalized = (Array.isArray(rows) ? rows : []).map((r) => {
+    const val = Number(r.award_amount) || 0;
+    const id = String(r.purchase_order_contract_number || r.specification_number || 'CHI-CONTRACT');
+    const url = 'https://data.cityofchicago.org/Administration-Finance/Contracts/rsxa-ify5';
+    return {
+      id,
+      reference: String(r.specification_number || id),
+      entity: String(r.department || 'City of Chicago').trim(),
+      city: 'Chicago',
+      department: 'IL',
+      country: 'US',
+      currency: 'USD',
+      source_name: 'Chicago Open Data',
+      status: r.revision_number && Number(r.revision_number) > 0 ? `Amended (Rev ${r.revision_number})` : 'Approved',
+      contract_type: String(r.contract_type || 'Municipal Contract').trim(),
+      modality: String(r.contract_type || 'City Procurement').trim(),
+      modality_justification: '',
+      provider: String(r.vendor_name || 'Unknown Vendor').trim(),
+      object: String(r.purchase_order_description || r.contract_type || 'Municipal contract').trim(),
+      duration: 'See city portal',
+      signed_at: r.approval_date ? String(r.approval_date).slice(0, 10) : null,
+      ends_at: r.end_date ? String(r.end_date).slice(0, 10) : null,
+      added_days: 0,
+      value: val,
+      value_cop: val,
+      paid_cop: 0,
+      paid_pct: 0,
+      secop_url: url,
+      source_url: url,
+    };
+  });
+  const providerCounts = new Map();
+  for (const c of normalized) {
+    const k = c.provider.toLowerCase();
+    providerCounts.set(k, (providerCounts.get(k) || 0) + 1);
+  }
+  const analyzed = normalized.map((c) => analyzeGlobalAwardSignals(c, { providerCounts, largeThreshold: 1_000_000 }));
+  if (sort === 'attention_desc') analyzed.sort((a, b) => b.attention_score - a.attention_score || b.value - a.value);
+  return {
+    source: 'City of Chicago Open Data — Municipal Contracts (data.cityofchicago.org)',
+    currency: 'USD',
+    fetched_at: new Date().toISOString(),
+    summary: computeCivicSummary(analyzed),
+    contracts: analyzed,
+  };
+}
+
 export async function fetchUsaSpendingContracts({
   place = 'austin',
   topic = 'all',
@@ -397,8 +527,15 @@ export async function fetchUsaSpendingContracts({
   sort = 'date_desc',
   fetchImpl = fetch,
 } = {}) {
+  const slug = slugify(place || 'new-york');
+  if (slug === 'new-york' || slug === 'nyc') {
+    return fetchNycContracts({ topic, q, limit, sort, fetchImpl });
+  }
+  if (slug === 'chicago') {
+    return fetchChicagoContracts({ topic, q, limit, sort, fetchImpl });
+  }
+
   const safeLimit = Math.max(1, Math.min(50, Math.round(Number(limit) || 25)));
-  const slug = slugify(place || 'austin');
   const placeInfo = US_PLACES[slug] || { city: titleCaseSlug(slug), label: titleCaseSlug(slug) };
 
   const filters = {
@@ -447,6 +584,7 @@ export async function fetchUsaSpendingContracts({
       'User-Agent': 'AgentMineCivic/0.2 (+https://civic.agentmine.org)',
     },
     body: JSON.stringify(payload),
+    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(5500) : undefined,
   });
 
   if (!resp.ok) {
