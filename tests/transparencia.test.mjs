@@ -63,6 +63,7 @@ test('analyzeContractSignals flags direct high-value, added days, advance paymen
 test('buildSecopWhereClause safely sanitizes SoQL input and supports bienestar_animal lens', () => {
   const w = buildSecopWhereClause({ city: "Popayán'; DROP TABLE--", lens: 'bienestar_animal', q: 'perro' });
   assert.equal(w.includes(';'), false);
+  assert.match(w, /upper\(departamento\) = 'CAUCA'/);
   assert.match(w, /BIENESTAR ANIMAL/);
   assert.match(w, /PERRO/);
 });

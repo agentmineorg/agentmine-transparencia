@@ -242,7 +242,7 @@ export function buildSecopWhereClause({ city = 'Popayán', lens = 'alcaldia_popa
   if (lens === 'alcaldia_popayan') {
     clauses.push(`upper(nombre_entidad) like '%ALCALD%${cityToken}%'`);
   } else if (lens === 'bienestar_animal') {
-    clauses.push(`(upper(ciudad) like '%${cityToken}%' OR upper(departamento) like '%CAUCA%' OR upper(nombre_entidad) like '%${cityToken}%')`);
+    clauses.push(`(upper(ciudad) like '%${cityToken}%' OR upper(departamento) = 'CAUCA' OR upper(nombre_entidad) like '%${cityToken}%')`);
     clauses.push(
       `(upper(objeto_del_contrato) like '%BIENESTAR ANIMAL%' OR upper(objeto_del_contrato) like '%ALBERGUE%ANIMAL%' OR upper(objeto_del_contrato) like '%REFUGIO%ANIMAL%' OR upper(objeto_del_contrato) like '%ESTERILIZ%CANIN%' OR upper(objeto_del_contrato) like '%PERRO%' OR upper(objeto_del_contrato) like '%FAUNA%' OR upper(objeto_del_contrato) like '%VETERINAR%' OR upper(descripcion_del_proceso) like '%BIENESTAR ANIMAL%')`
     );
