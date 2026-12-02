@@ -1,0 +1,13 @@
+{
+  "name": "agentmine-transparencia",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AgentMine Transparencia — Portal ciudadano y auditor IA sobre datos abiertos oficiales de SECOP II (datos.gov.co), iniciado en Popayán y escalable a toda Colombia.",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "deploy": "wrangler deploy",
+    "check": "node --check src/secop.js && node --check src/ai-auditor.js && node --check src/ui.js && node --check src/index.js && node -e \"import('./src/index.js').then(async ({default:w})=>{const h=await (await w.fetch(new Request('https://transparencia.agentmine.org/'),{})).text();const m=h.match(/<script>([\\s\\S]*?)<\\/script>/);if(!m)throw new Error('No inline script');new Function(m[1]);console.log('Inline script OK:',m[1].length,'bytes');})\"",
+    "test": "node --test tests/*.test.mjs"
+  }
+}
