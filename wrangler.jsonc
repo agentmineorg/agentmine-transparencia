@@ -4,11 +4,21 @@
   "main": "src/index.js",
   "compatibility_date": "2026-10-30",
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
   },
   "ai": {
     "binding": "AI"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "agentmine-civic-db",
+      "database_id": "4e68936e-3157-4d92-ab3a-2d03efb60fef"
+    }
+  ],
   "routes": [
     {
       "pattern": "civic.agentmine.org",

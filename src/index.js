@@ -1,4 +1,6 @@
 import { auditContractWithAi } from './ai-auditor.js';
+import { buildOrEvolveLivingPage } from './builder-agent.js';
+import { fetchCuipoRevenue } from './cuipo.js';
 import {
   COUNTRY_META,
   FEATURED_SPACES,
@@ -14,6 +16,17 @@ import {
   LENS_PRESETS,
   normalizeSecopContract,
 } from './secop.js';
+import {
+  CIVIC_ROLES,
+  createCitizenRequest,
+  createFoundationBenchmark,
+  getLivingPage,
+  listCitizenRequests,
+  listFoundationBenchmarks,
+  listLivingPages,
+  makeSpaceKey,
+  voteCitizenRequest,
+} from './storage.js';
 import { renderCivicHtml } from './ui.js';
 
 const CANONICAL_HOST = 'civic.agentmine.org';
@@ -109,12 +122,15 @@ export default {
       return json(
         {
           ok: true,
-          service: 'AgentMine Civic (Global Open Government AI)',
-          adapters: ['colombia-secop-ii', 'usa-usaspending', 'worldbank-global-170'],
+          service: 'AgentMine Civic (Living Generative-UI Open Government AI)',
+          adapters: ['colombia-secop-ii', 'colombia-cuipo-revenue', 'usa-usaspending', 'nyc-chicago-open-data', 'worldbank-global-170'],
           default_city: 'Popayán',
           designs: ['x', 'gemini', 'reddit', 'tiktok'],
+          themes: ['light', 'dark'],
           lenses: Object.keys(LENS_PRESETS),
+          roles: CIVIC_ROLES.map((r) => r.id),
           ai_enabled: Boolean(env?.AI),
+          d1_enabled: Boolean(env?.DB),
         },
         200,
         60
@@ -128,6 +144,148 @@ export default {
     if (pathname === '/api/resolve' && request.method === 'GET') {
       const input = url.searchParams.get('input') || url.searchParams.get('q') || '';
       return json(resolveNaturalQuery(input), 200, 60);
+    }
+
+    if (pathname === '/api/revenue' && request.method === 'GET') {
+      return withEdgeCache(request, ctx, 600, async () => {
+        try {
+          const country = (url.searchParams.get('country') || 'co').toLowerCase();
+          const place = url.searchParams.get('place') || 'popayan';
+          const period = url.searchParams.get('period') || '2026';
+          if (country !== 'co') {
+            return json({ available: false, reason: 'Municipal CUIPO revenue adapter currently covers all Colombian municipalities; other jurisdictions use procurement overview.' }, 200, 300);
+          }
+          const data = await fetchCuipoRevenue({ place, period });
+          return json(data, 200, 600);
+        } catch (err) {
+          return json({ error: String(err?.message || err) }, 502, 0);
+        }
+      });
+    }
+
+    if (pathname === '/api/pages' && request.method === 'GET') {
+      try {
+        const limit = Number(url.searchParams.get('limit') || 20);
+        const pages = await listLivingPages(env, { limit });
+        return json({ ok: true, roles: CIVIC_ROLES, pages }, 200, 15);
+      } catch (err) {
+        return json({ error: String(err?.message || err) }, 500, 0);
+      }
+    }
+
+    if (pathname === '/api/page' && request.method === 'GET') {
+      try {
+        const country = (url.searchParams.get('country') || 'co').toLowerCase();
+        const place = (url.searchParams.get('place') || (country === 'co' ? 'popayan' : 'all')).toLowerCase();
+        const topic = (url.searchParams.get('topic') || 'all').toLowerCase();
+        const period = (url.searchParams.get('period') || '2026').toLowerCase();
+        const version = url.searchParams.get('version') ? Number(url.searchParams.get('version')) : null;
+        const spaceKey = makeSpaceKey({ country, place, topic, period });
+        const [page, requests, benchmarks] = await Promise.all([
+          getLivingPage(env, spaceKey, { version }),
+          listCitizenRequests(env, spaceKey, { limit: 20 }),
+          listFoundationBenchmarks(env, spaceKey, { country, place, limit: 15 }),
+        ]);
+        return json({ ok: true, space_key: spaceKey, page, requests, benchmarks, roles: CIVIC_ROLES }, 200, 0);
+      } catch (err) {
+        return json({ error: String(err?.message || err) }, 500, 0);
+      }
+    }
+
+    if (pathname === '/api/agent/build' && request.method === 'POST') {
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return json({ error: 'Invalid JSON body' }, 400, 0);
+      }
+      try {
+        const result = await buildOrEvolveLivingPage(env, {
+          country: body?.country || 'co',
+          place: body?.place || 'popayan',
+          topic: body?.topic || 'all',
+          period: body?.period || '2026',
+          q: body?.q || '',
+          goal: body?.goal || '',
+        });
+        return json({ ok: true, ...result }, 200, 0);
+      } catch (err) {
+        return json({ error: String(err?.message || err) }, 502, 0);
+      }
+    }
+
+    if (pathname === '/api/requests' && request.method === 'POST') {
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return json({ error: 'Invalid JSON body' }, 400, 0);
+      }
+      try {
+        const spaceKey =
+          body?.space_key ||
+          makeSpaceKey({
+            country: body?.country || 'co',
+            place: body?.place || 'popayan',
+            topic: body?.topic || 'all',
+            period: body?.period || '2026',
+          });
+        const created = await createCitizenRequest(env, {
+          spaceKey,
+          prompt: body?.prompt,
+          authorName: body?.author_name || 'Ciudadano',
+          authorRole: body?.author_role || 'citizen',
+        });
+        return json({ ok: true, request: created }, 201, 0);
+      } catch (err) {
+        return json({ error: String(err?.message || err) }, 400, 0);
+      }
+    }
+
+    const voteMatch = pathname.match(/^\/api\/requests\/(\d+)\/vote$/);
+    if (voteMatch && request.method === 'POST') {
+      try {
+        const updated = await voteCitizenRequest(env, Number(voteMatch[1]));
+        if (!updated) return json({ error: 'Request not found' }, 404, 0);
+        return json({ ok: true, request: updated }, 200, 0);
+      } catch (err) {
+        return json({ error: String(err?.message || err) }, 500, 0);
+      }
+    }
+
+    if (pathname === '/api/benchmarks' && request.method === 'POST') {
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return json({ error: 'Invalid JSON body' }, 400, 0);
+      }
+      try {
+        const spaceKey =
+          body?.space_key ||
+          makeSpaceKey({
+            country: body?.country || 'co',
+            place: body?.place || 'popayan',
+            topic: body?.topic || 'bienestar-animal',
+            period: body?.period || '2026',
+          });
+        const created = await createFoundationBenchmark(env, {
+          spaceKey,
+          orgName: body?.org_name,
+          category: body?.category || body?.topic || 'bienestar-animal',
+          currency: body?.currency || (body?.country === 'co' || !body?.country ? 'COP' : 'USD'),
+          monthlyBudget: body?.monthly_budget,
+          unitsServedMonthly: body?.units_served_monthly,
+          unitLabel: body?.unit_label || 'animales/mes',
+          adminSalaryMonthly: body?.admin_salary_monthly,
+          volunteerCount: body?.volunteer_count,
+          evidenceUrl: body?.evidence_url || '',
+          notes: body?.notes || '',
+        });
+        return json({ ok: true, benchmark: created }, 201, 0);
+      } catch (err) {
+        return json({ error: String(err?.message || err) }, 400, 0);
+      }
     }
 
     if (pathname === '/api/overview' && request.method === 'GET') {

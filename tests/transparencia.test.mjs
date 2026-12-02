@@ -7,6 +7,8 @@ import {
   getDateRangeForPeriod,
   parseDurationMonths,
 } from '../src/analytics.js';
+import { buildOrEvolveLivingPage } from '../src/builder-agent.js';
+import { fetchCuipoRevenue, resolveCuipoEntityName } from '../src/cuipo.js';
 import {
   parseCivicRoute,
   resolveNaturalQuery,
@@ -303,10 +305,131 @@ test('fetchSecopContracts and fetchSecopOverview return exact aggregated totals,
   assert.equal(data.timeline[0].month, '2026-01');
   assert.ok(data.efficiency);
 
-  // Verify UI renders period bar, intel deck, and load-more controls
-  const html = await (await worker.fetch(new Request('https://civic.agentmine.org/co/popayan?period=2025'), {})).text();
+  // Verify UI renders period bar, intel deck, load-more, Living Studio, and separate Estilo vs Tema controls
+  const html = await (await worker.fetch(new Request('https://civic.agentmine.org/co/popayan?period=2025&theme=dark'), {})).text();
   assert.match(html, /id="period-bar"/);
   assert.match(html, /id="intel-deck"/);
+  assert.match(html, /id="living-studio"/);
+  assert.match(html, /id="theme-toggle"/);
+  assert.match(html, /id="roles-trigger"/);
   assert.match(html, /id="load-more-btn"/);
   assert.match(html, /"period":"2025"/);
+  assert.match(html, /"theme":"dark"/);
+});
+
+test('CUIPO revenue adapter resolves municipalities and computes quarterly inflows cleanly', async () => {
+  assert.equal(resolveCuipoEntityName('popayan'), 'POPAYAN');
+  assert.equal(resolveCuipoEntityName('bogota'), 'BOGOTA D.C.');
+  assert.equal(resolveCuipoEntityName('cali'), 'SANTIAGO DE CALI');
+
+  const mockCuipoFetch = async () =>
+    new Response(
+      JSON.stringify([
+        { periodo: '20260301', nombre_entidad: 'POPAYAN', cuenta: '1', nombre_cuenta: 'INGRESOS', total: '225000000000' },
+        { periodo: '20260301', nombre_entidad: 'POPAYAN', cuenta: '1.1.01', nombre_cuenta: 'TRIBUTARIOS', total: '119000000000' },
+        { periodo: '20260301', nombre_entidad: 'POPAYAN', cuenta: '1.1.01.01', nombre_cuenta: 'DIRECTOS', total: '75000000000' },
+        { periodo: '20260301', nombre_entidad: 'POPAYAN', cuenta: '1.1.01.02.200', nombre_cuenta: 'ICA', total: '29000000000' },
+        { periodo: '20260301', nombre_entidad: 'POPAYAN', cuenta: '1.1.02.06', nombre_cuenta: 'TRANSFERENCIAS', total: '95000000000' },
+        { periodo: '20260601', nombre_entidad: 'POPAYAN', cuenta: '1', nombre_cuenta: 'INGRESOS', total: '545000000000' },
+        { periodo: '20260601', nombre_entidad: 'POPAYAN', cuenta: '1.1.01', nombre_cuenta: 'TRIBUTARIOS', total: '160000000000' },
+        { periodo: '20260601', nombre_entidad: 'POPAYAN', cuenta: '1.1.01.01', nombre_cuenta: 'DIRECTOS', total: '82000000000' },
+        { periodo: '20260601', nombre_entidad: 'POPAYAN', cuenta: '1.1.01.02.200', nombre_cuenta: 'ICA', total: '42000000000' },
+        { periodo: '20260601', nombre_entidad: 'POPAYAN', cuenta: '1.1.02.06', nombre_cuenta: 'TRANSFERENCIAS', total: '353000000000' },
+      ]),
+      { status: 200 }
+    );
+
+  const rev = await fetchCuipoRevenue({ place: 'popayan', period: '2026', fetchImpl: mockCuipoFetch });
+  assert.equal(rev.available, true);
+  assert.equal(rev.total_recaudo, 545_000_000_000);
+  assert.equal(rev.quarters.length, 2);
+  assert.equal(rev.quarters[0].inflow_direct_tax, 75_000_000_000);
+  assert.equal(rev.quarters[1].inflow_direct_tax, 7_000_000_000);
+  assert.equal(rev.quarters[1].inflow_total, 320_000_000_000);
+});
+
+test('Civic Builder Agent constructs, versions, and evolves Living Pages with citizen requests & foundation benchmarks', async () => {
+  // Create a citizen request + a local foundation benchmark via API
+  const reqRes = await worker.fetch(
+    new Request('https://civic.agentmine.org/api/requests', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ country: 'co', place: 'popayan', topic: 'bienestar-animal', period: '2026', prompt: 'Comparar costos del albergue público con fundaciones locales', author_role: 'veedor' }),
+    }),
+    {}
+  );
+  assert.equal(reqRes.status, 201);
+  const reqJson = await reqRes.json();
+  assert.equal(reqJson.ok, true);
+
+  const voteRes = await worker.fetch(
+    new Request(`https://civic.agentmine.org/api/requests/${reqJson.request.id}/vote`, { method: 'POST' }),
+    {}
+  );
+  assert.equal(voteRes.status, 200);
+  const voteJson = await voteRes.json();
+  assert.equal(voteJson.request.votes, 2);
+
+  const benchRes = await worker.fetch(
+    new Request('https://civic.agentmine.org/api/benchmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        country: 'co',
+        place: 'popayan',
+        topic: 'bienestar-animal',
+        period: '2026',
+        org_name: 'Fundación Huellas Test',
+        monthly_budget: 10_000_000,
+        units_served_monthly: 100,
+        unit_label: 'animales/mes',
+        admin_salary_monthly: 0,
+        volunteer_count: 10,
+      }),
+    }),
+    {}
+  );
+  assert.equal(benchRes.status, 201);
+
+  const mockAllFetch = async (url) => {
+    const u = String(url);
+    if (u.includes('9axr-9gnb')) {
+      return new Response(
+        JSON.stringify([
+          { periodo: '20260301', nombre_entidad: 'POPAYAN', cuenta: '1', nombre_cuenta: 'INGRESOS', total: '225000000000' },
+          { periodo: '20260301', nombre_entidad: 'POPAYAN', cuenta: '1.1.01', nombre_cuenta: 'TRIBUTARIOS', total: '119000000000' },
+          { periodo: '20260301', nombre_entidad: 'POPAYAN', cuenta: '1.1.01.01', nombre_cuenta: 'DIRECTOS', total: '75000000000' },
+          { periodo: '20260301', nombre_entidad: 'POPAYAN', cuenta: '1.1.02.06', nombre_cuenta: 'TRANSFERENCIAS', total: '95000000000' },
+        ]),
+        { status: 200 }
+      );
+    }
+    if (u.includes('all_count')) {
+      return new Response(JSON.stringify([{ all_count: '14962', all_val: '1358977792022', all_paid: '470348279774', all_direct: '12777', ani_count: '67', ani_val: '3691329087', ani_paid: '840812406', ani_direct: '52' }]), { status: 200 });
+    }
+    if (u.includes('date_trunc_ym')) {
+      return new Response(JSON.stringify([{ month: '2026-01-01T00:00:00.000', count: '67', contracted: '3691329087', paid: '840812406', direct_count: '52', direct_value: '2100000000' }]), { status: 200 });
+    }
+    return new Response(JSON.stringify([SAMPLE_RAW]), { status: 200 });
+  };
+
+  const built = await buildOrEvolveLivingPage({}, {
+    country: 'co',
+    place: 'popayan',
+    topic: 'bienestar-animal',
+    period: '2026',
+    goal: 'Recaudo vs gasto y eficiencia de Bienestar Animal frente a fundaciones',
+    fetchImpl: mockAllFetch,
+  });
+
+  assert.equal(built.page.current_version, 1);
+  assert.ok(built.page.blueprint.blocks.some((b) => b.type === 'revenue_vs_spending'));
+  assert.ok(built.page.blueprint.blocks.some((b) => b.type === 'gov_vs_foundation' && b.benchmarks.length >= 1));
+  assert.equal(built.requests[0].status, 'resolved');
+
+  const getPageRes = await worker.fetch(new Request('https://civic.agentmine.org/api/page?country=co&place=popayan&topic=bienestar-animal&period=2026'), {});
+  assert.equal(getPageRes.status, 200);
+  const getPageJson = await getPageRes.json();
+  assert.equal(getPageJson.page.active_version, 1);
+  assert.ok(getPageJson.benchmarks.length >= 1);
 });

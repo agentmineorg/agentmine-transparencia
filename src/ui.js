@@ -41,6 +41,7 @@ export function renderCivicHtml({
     sort: route.sort || 'date_desc',
     period: route.period || '2026',
     design: route.design || '',
+    theme: route.theme || '',
     displayPlace: route.displayPlace || 'Popayán',
     countryName: route.countryName || 'Colombia',
     lang: route.lang || 'es',
@@ -168,7 +169,64 @@ export function renderCivicHtml({
       --shell-max: 480px;
     }
 
-    /* ===== Sticky Compact Topbar (52px) ===== */
+    /* ===== INDEPENDENT THEME OVERRIDES (Claro / Light vs. Oscuro / Dark for EVERY Estilo!) ===== */
+    body[data-theme="light"] {
+      color-scheme: light;
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --hover: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --ok: #15803d;
+      --header-bg: rgba(255,255,255,0.92);
+    }
+    body[data-design="reddit"][data-theme="light"] {
+      --bg: #f6f7f8;
+      --surface: #ffffff;
+      --surface-2: #eaedef;
+    }
+    body[data-design="gemini"][data-theme="light"] {
+      --surface-2: #f0f4f9;
+      --hover: #f8fafd;
+      --border: #e3e3e3;
+      --text: #1f1f1f;
+      --muted: #444746;
+    }
+    body[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #000000;
+      --surface: #0b0d10;
+      --surface-2: #16181c;
+      --hover: rgba(255,255,255,0.045);
+      --border: #2f3336;
+      --text: #e7e9ea;
+      --muted: #8b949e;
+      --warn: #ffd400;
+      --warn-bg: rgba(255,212,0,0.12);
+      --danger: #f4212e;
+      --danger-bg: rgba(244,33,46,0.14);
+      --ok: #00ba7c;
+      --header-bg: rgba(0,0,0,0.86);
+    }
+    body[data-design="x"][data-theme="dark"] {
+      --surface: #000000;
+    }
+    body[data-design="tiktok"][data-theme="light"] .t-card {
+      background: linear-gradient(160deg, #ffffff 0%, #f1f5f9 100%);
+      color: var(--text);
+    }
+    body[data-design="tiktok"][data-theme="light"] .t-tag { background: rgba(15,23,42,0.07); color: var(--text); }
+    body[data-design="tiktok"][data-theme="light"] .t-rail-btn { color: var(--text); }
+    body[data-design="tiktok"][data-theme="light"] .t-rail-circle { background: rgba(15,23,42,0.09); color: var(--text); }
+    body[data-design="tiktok"][data-theme="light"] .t-rail-btn.ai .t-rail-circle { background: var(--accent); color: #fff; }
+
+    /* ===== Sticky Compact Topbar (2 clear controls: Estilo + Tema) ===== */
     .topbar {
       position: sticky;
       top: 0;
@@ -186,6 +244,55 @@ export function renderCivicHtml({
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      flex-wrap: wrap;
+    }
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ctrl-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .ctrl-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    @media (max-width: 520px) {
+      .ctrl-label { display: none; }
+    }
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      white-space: nowrap;
+      transition: border-color 0.12s;
+    }
+    .theme-toggle:hover { border-color: var(--accent); }
+    .roles-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      white-space: nowrap;
     }
     .brand-cluster {
       display: flex;
@@ -297,13 +404,13 @@ export function renderCivicHtml({
       border-color: var(--accent);
     }
     body[data-design="gemini"] .omni-form {
-      background: #f0f4f9;
-      border-color: transparent;
+      background: var(--surface-2);
+      border-color: var(--border);
       padding: 10px 10px 10px 18px;
       border-radius: 28px;
     }
     body[data-design="gemini"] .omni-form:focus-within {
-      background: #ffffff;
+      background: var(--surface);
       border-color: var(--accent);
       box-shadow: 0 2px 12px rgba(11,87,208,0.12);
     }
@@ -590,6 +697,165 @@ export function renderCivicHtml({
       font-size: 11px;
       color: var(--muted);
     }
+
+    /* ===== Living Generative-UI Studio (AI-Constructed Civic Pages) ===== */
+    .living-studio {
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    body[data-design="gemini"] .living-studio,
+    body[data-design="reddit"] .living-studio {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin: 10px 0;
+      overflow: hidden;
+    }
+    body[data-design="tiktok"] .living-studio {
+      margin: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .ls-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      background: var(--accent-soft);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .ls-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .ls-ver {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .ls-body { padding: 12px; }
+    .ls-prompt-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .ls-prompt-input {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .ls-prompt-input:focus { outline: none; border-color: var(--accent); }
+    .ls-build-btn {
+      padding: 8px 13px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .ls-build-btn:disabled { opacity: 0.6; cursor: wait; }
+    .ls-starters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .ls-starter-chip {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .ls-starter-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .gen-blocks { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .gen-block {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+    }
+    .gen-block h3 { margin: 0 0 4px; font-size: 15px; font-weight: 800; color: var(--text); }
+    .gen-block h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
+    .gen-brief { margin: 6px 0 8px; font-size: 13px; line-height: 1.5; color: var(--text); }
+    .gen-list { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--text); }
+    .gen-list li { margin-bottom: 5px; }
+    .gen-kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .gen-kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 9px;
+    }
+    .gen-kpi-l { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+    .gen-kpi-v { font-size: 14px; font-weight: 800; color: var(--text); margin-top: 2px; }
+    .rev-bar-row { margin-bottom: 7px; }
+    .rev-bar-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; color: var(--text); }
+    .rev-bar-track { height: 7px; border-radius: 999px; background: var(--surface); overflow: hidden; border: 1px solid var(--border); }
+    .rev-bar-fill { height: 100%; background: var(--ok); border-radius: 999px; }
+    .comm-box {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .comm-req-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .comm-req {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .comm-vote-btn {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .comm-vote-btn:hover { border-color: var(--accent); }
+    .bench-card {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .bench-card strong { color: var(--text); }
 
     /* ===== Civic Intelligence Deck (Master Table + Timeline + Efficiency/OPS) ===== */
     .intel-deck {
@@ -1459,7 +1725,7 @@ export function renderCivicHtml({
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
-<body data-design="x">
+<body data-design="x" data-theme="light">
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand-cluster">
@@ -1470,11 +1736,24 @@ export function renderCivicHtml({
         </button>
       </div>
 
-      <div class="design-switcher" role="group" aria-label="Design style switcher" id="design-switcher">
-        <button type="button" class="ds-btn active" data-design="x">X</button>
-        <button type="button" class="ds-btn" data-design="gemini">Gemini</button>
-        <button type="button" class="ds-btn" data-design="reddit">Reddit</button>
-        <button type="button" class="ds-btn" data-design="tiktok">TikTok</button>
+      <div class="topbar-controls">
+        <div class="ctrl-group">
+          <span class="ctrl-label" id="lbl-style">Estilo</span>
+          <div class="design-switcher" role="group" aria-label="Estilo / Layout" id="design-switcher">
+            <button type="button" class="ds-btn active" data-design="x">X</button>
+            <button type="button" class="ds-btn" data-design="gemini">Gemini</button>
+            <button type="button" class="ds-btn" data-design="reddit">Reddit</button>
+            <button type="button" class="ds-btn" data-design="tiktok">TikTok</button>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label" id="lbl-theme">Tema</span>
+          <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Cambiar tema claro u oscuro">
+            <span id="theme-icon">☀️</span>
+            <span id="theme-text">Claro</span>
+          </button>
+        </div>
+        <button type="button" class="roles-pill" id="roles-trigger" title="Roles y Aportes Ciudadanos">Roles</button>
       </div>
     </div>
   </header>
@@ -1531,10 +1810,39 @@ export function renderCivicHtml({
       <button type="button" class="clear-filter-btn" id="clear-filter-btn">Clear</button>
     </div>
 
+    <section class="living-studio" id="living-studio">
+      <div class="ls-head">
+        <span class="ls-badge" id="ls-badge">✨ Página Viva construida por Agente IA</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="ls-ver" id="ls-ver-badge">Sin construir</span>
+          <button type="button" class="intel-collapse-btn" id="ls-toggle-btn" aria-expanded="true">Ocultar ▴</button>
+        </div>
+      </div>
+      <div class="ls-body" id="ls-body">
+        <form class="ls-prompt-row" id="ls-build-form">
+          <input
+            type="text"
+            class="ls-prompt-input"
+            id="ls-goal-input"
+            placeholder="Pídele al Agente IA construir o evolucionar esta página (ej. Recaudo vs gasto y Bienestar Animal vs fundaciones…)"
+          />
+          <button type="submit" class="ls-build-btn" id="ls-build-btn">✨ Construir</button>
+        </form>
+        <div class="ls-starters" id="ls-starters">
+          <button type="button" class="ls-starter-chip" data-goal="Recaudo oficial vs gasto en el tiempo y eficiencia de Bienestar Animal frente a fundaciones">Recaudo vs Gasto + Fundaciones</button>
+          <button type="button" class="ls-starter-chip" data-goal="Auditoría de salarios OPS individuales frente al mercado y SMLMV">Salarios OPS vs Mercado</button>
+          <button type="button" class="ls-starter-chip" data-goal="Cuándo entra el dinero y en qué meses se concentra el gasto público">Flujo temporal del dinero</button>
+        </div>
+        <div id="ls-canvas"></div>
+        <div class="comm-box" id="ls-community"></div>
+      </div>
+    </section>
+
     <section class="intel-deck" id="intel-deck">
       <div class="intel-head">
         <div class="intel-tabs" role="tablist" aria-label="Civic analytics views">
           <button type="button" class="intel-tab active" data-intel="matrix" id="intel-tab-matrix">Tabla Categorías</button>
+          <button type="button" class="intel-tab" data-intel="revenue" id="intel-tab-revenue">Recaudo (CUIPO)</button>
           <button type="button" class="intel-tab" data-intel="timeline" id="intel-tab-timeline">Tiempo (Meses)</button>
           <button type="button" class="intel-tab" data-intel="efficiency" id="intel-tab-efficiency">Eficiencia y OPS</button>
         </div>
@@ -1544,6 +1852,9 @@ export function renderCivicHtml({
         <div class="intel-pane active" id="pane-matrix">
           <div id="matrix-wrap"><div class="matrix-sub">Calculando totales reales por categoría…</div></div>
           <div class="origin-strip" id="origin-strip" style="display:none;"></div>
+        </div>
+        <div class="intel-pane" id="pane-revenue">
+          <div id="revenue-wrap"><div class="matrix-sub">Consultando ingresos oficiales municipales (CUIPO)…</div></div>
         </div>
         <div class="intel-pane" id="pane-timeline">
           <div id="timeline-wrap"><div class="matrix-sub">Cargando serie mensual…</div></div>
@@ -1623,6 +1934,45 @@ export function renderCivicHtml({
     </div>
   </div>
 
+  <!-- Roles & Foundation Benchmark Modal -->
+  <div class="sheet-backdrop" id="roles-modal" role="dialog" aria-modal="true" aria-labelledby="roles-modal-title">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 class="sheet-title" id="roles-modal-title">Roles Cívicos y Aporte de Fundaciones</h2>
+        <button type="button" class="icon-close" id="roles-modal-close" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);margin:0 0 10px;">
+        Leer y auditar es <strong>100% público y sin registro</strong>. Elige tu rol al enviar preguntas al Agente IA o aportar cifras verificables de una fundación local:
+      </p>
+      <div class="cmp-field">
+        <label for="role-select">Tu rol activo</label>
+        <select id="role-select" style="padding:7px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:13px;font-weight:700;">
+          <option value="citizen">Ciudadano / Visitante — Consultar y votar preguntas</option>
+          <option value="veedor">Veedor Ciudadano — Priorizar investigaciones y alertas</option>
+          <option value="foundation">Fundación / ONG — Publicar costos e impacto ($0 salarios)</option>
+          <option value="steward">Curador de Ciudad — Validar fuentes y benchmarks locales</option>
+          <option value="admin">Administrador Global — Conectores y moderación</option>
+        </select>
+      </div>
+      <div class="section-kicker">Publicar Ficha de Fundación (Comparativo Gobierno vs. Sociedad Civil)</div>
+      <form id="bench-form" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="cmp-field"><label>Nombre de la Fundación / Refugio</label><input id="bf-org" required placeholder="Ej. Fundación Huellas de Popayán" /></div>
+        <div class="cmp-grid">
+          <div class="cmp-field"><label>Gasto mensual real</label><input id="bf-budget" type="number" min="0" required value="12000000" /></div>
+          <div class="cmp-field"><label>Animales / beneficiarios al mes</label><input id="bf-units" type="number" min="1" required value="120" /></div>
+        </div>
+        <div class="cmp-grid">
+          <div class="cmp-field"><label>Salarios administrativos / mes ($0 si voluntariado)</label><input id="bf-salary" type="number" min="0" value="0" /></div>
+          <div class="cmp-field"><label>Voluntarios activos</label><input id="bf-volunteers" type="number" min="0" value="8" /></div>
+        </div>
+        <div class="cmp-field"><label>Link público de evidencia / redes / rendición (opcional)</label><input id="bf-url" type="url" placeholder="https://…" /></div>
+        <button type="submit" class="ls-build-btn" id="bf-submit" style="justify-content:center;">Guardar Ficha en esta Ciudad</button>
+      </form>
+    </div>
+  </div>
+
   <!-- TikTok / Mobile AI Audit Bottom Sheet -->
   <div class="sheet-backdrop" id="audit-modal" role="dialog" aria-modal="true" aria-labelledby="audit-modal-title">
     <div class="sheet">
@@ -1641,8 +1991,11 @@ export function renderCivicHtml({
   <script>
     const INITIAL = ${safeInitialState};
     const VALID_DESIGNS = ['x', 'gemini', 'reddit', 'tiktok'];
+    const VALID_THEMES = ['light', 'dark'];
     const PIN_KEY = 'agentmine_civic_pinned_v1';
     const DESIGN_KEY = 'agentmine_civic_design_v1';
+    const THEME_KEY = 'agentmine_civic_theme_v1';
+    const ROLE_KEY = 'agentmine_civic_role_v1';
 
     const state = {
       country: INITIAL.country || 'co',
@@ -1652,6 +2005,8 @@ export function renderCivicHtml({
       sort: INITIAL.sort || 'date_desc',
       period: INITIAL.period || '2026',
       design: 'x',
+      theme: 'light',
+      role: 'citizen',
       displayPlace: INITIAL.displayPlace || 'Popayán',
       countryName: INITIAL.countryName || 'Colombia',
       lang: INITIAL.lang || 'es',
@@ -1664,6 +2019,12 @@ export function renderCivicHtml({
       efficiency: null,
       overview: null,
       overviewKey: '',
+      revenue: null,
+      revenueKey: '',
+      livingPage: null,
+      livingRequests: [],
+      livingBenchmarks: [],
+      livingOpen: true,
       intelTab: 'matrix',
       intelOpen: true,
       audits: {},
@@ -1740,9 +2101,23 @@ export function renderCivicHtml({
       if (state.sort && state.sort !== 'date_desc') params.set('sort', state.sort);
       if (state.period && state.period !== '2026') params.set('period', state.period);
       if (state.design && state.design !== 'x') params.set('design', state.design);
+      if (state.theme && state.theme !== 'light') params.set('theme', state.theme);
       const qs = params.toString();
       const nextUrl = path + (qs ? '?' + qs : '');
       try { window.history.replaceState(null, '', nextUrl); } catch {}
+    }
+
+    function setTheme(theme, persist = true) {
+      const t = VALID_THEMES.includes(theme) ? theme : 'light';
+      state.theme = t;
+      document.body.setAttribute('data-theme', t);
+      const es = isEs();
+      document.getElementById('theme-icon').textContent = t === 'dark' ? '🌙' : '☀️';
+      document.getElementById('theme-text').textContent = t === 'dark' ? (es ? 'Oscuro' : 'Dark') : (es ? 'Claro' : 'Light');
+      if (persist) {
+        try { localStorage.setItem(THEME_KEY, t); } catch {}
+      }
+      syncUrl();
     }
 
     function setDesign(design, persist = true) {
@@ -1898,13 +2273,16 @@ export function renderCivicHtml({
       if (next.displayPlace) state.displayPlace = next.displayPlace;
       state.audits = {};
       state.overviewKey = '';
+      state.revenueKey = '';
       document.getElementById('omni-input').value = state.q;
       document.getElementById('space-label').textContent = state.displayPlace;
       renderQuickPlaces();
       updateTopicTabLabels();
       updateActiveFilterBar();
       syncUrl();
+      loadLivingPage();
       loadOverview();
+      loadRevenue();
       loadCivic({ append: false });
     }
 
@@ -2638,17 +3016,332 @@ export function renderCivicHtml({
         updateTopicTabLabels();
         renderOverviewMatrix();
         syncUrl();
+        loadLivingPage();
         loadCivic({ append: false });
       });
+    });
+
+    function renderRevenuePane() {
+      const wrap = document.getElementById('revenue-wrap');
+      const rev = state.revenue;
+      const es = isEs();
+      if (!rev || !rev.available) {
+        wrap.innerHTML = '<div class="matrix-sub">' + esc(rev?.reason || (es ? 'Selecciona un municipio colombiano para ver el recaudo oficial CUIPO por categoría y trimestre.' : 'Official municipal CUIPO revenue is currently connected for Colombian municipalities.')) + '</div>';
+        return;
+      }
+      const cur = rev.currency || 'COP';
+      const catsHtml = (rev.categories || []).map((c) =>
+        '<div class="rev-bar-row">' +
+          '<div class="rev-bar-head"><span><strong>' + esc(es ? c.label_es : c.label_en) + '</strong></span><span class="tabular"><strong>' + esc(fmtMoneyShort(c.amount, cur)) + '</strong> · ' + c.pct + '%</span></div>' +
+          '<div class="rev-bar-track"><div class="rev-bar-fill" style="width:' + Math.min(100, c.pct) + '%"></div></div>' +
+        '</div>'
+      ).join('');
+
+      const qRows = (rev.quarters || []).map((q) =>
+        '<tr>' +
+          '<td>' + esc(es ? q.label_es : q.label_en) + '</td>' +
+          '<td class="tabular"><strong>' + esc(fmtMoneyShort(q.inflow_total, cur)) + '</strong></td>' +
+          '<td class="tabular">' + esc(fmtMoneyShort(q.inflow_direct_tax, cur)) + '</td>' +
+          '<td class="tabular">' + esc(fmtMoneyShort(q.inflow_ica, cur)) + '</td>' +
+          '<td class="tabular">' + esc(fmtMoneyShort(q.inflow_transfers, cur)) + '</td>' +
+        '</tr>'
+      ).join('');
+
+      wrap.innerHTML =
+        '<div class="matrix-sub" style="margin-top:0;margin-bottom:8px;">' +
+          '<strong>' + esc(rev.entity) + '</strong> · Corte <strong>' + esc(rev.latest_cutoff_label) + '</strong> · Recaudo total oficial: <strong class="tabular">' + esc(fmtMoney(rev.total_recaudo, cur)) + '</strong>' +
+        '</div>' +
+        catsHtml +
+        (qRows
+          ? '<div class="matrix-scroll" style="margin-top:10px;"><table class="matrix-table"><thead><tr><th>' + (es ? 'Trimestre (cuándo entra)' : 'Quarter') + '</th><th>' + (es ? 'Ingreso neto' : 'Net Inflow') + '</th><th>' + (es ? 'Imp. Directos (Predial)' : 'Direct Tax') + '</th><th>ICA</th><th>' + (es ? 'Transferencias' : 'Transfers') + '</th></tr></thead><tbody>' + qRows + '</tbody></table></div>'
+          : '') +
+        '<div class="matrix-sub">Fuente oficial: <a href="' + esc(rev.source_url) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700;">' + esc(rev.source) + '</a></div>';
+    }
+
+    async function loadRevenue() {
+      const key = [state.country, state.place, state.period].join('|');
+      if (state.revenueKey === key && state.revenue) {
+        renderRevenuePane();
+        return;
+      }
+      const wrap = document.getElementById('revenue-wrap');
+      if (state.country !== 'co') {
+        state.revenue = { available: false, reason: 'Municipal CUIPO revenue connects all ~1,100 Colombian municipalities; use Category Table & Timeline for US/Global cities.' };
+        state.revenueKey = key;
+        renderRevenuePane();
+        return;
+      }
+      wrap.innerHTML = '<div class="matrix-sub">Consultando recaudo oficial CUIPO para ' + esc(state.displayPlace) + '…</div>';
+      try {
+        const res = await fetch('/api/revenue?' + new URLSearchParams({ country: state.country, place: state.place, period: state.period }));
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'CUIPO unavailable');
+        state.revenue = data;
+        state.revenueKey = key;
+        renderRevenuePane();
+      } catch (err) {
+        wrap.innerHTML = '<div class="matrix-sub" style="color:var(--danger);">' + esc(err.message) + '</div>';
+      }
+    }
+
+    function renderGenerativeBlocks(bp) {
+      if (!bp || !Array.isArray(bp.blocks)) return '';
+      const es = isEs();
+      const cur = bp.currency || state.currency || 'COP';
+      return '<div class="gen-blocks">' + bp.blocks.map((blk) => {
+        if (blk.type === 'hero_summary') {
+          const kpis = (blk.kpis || []).map((k) => {
+            const val = k.format === 'money' ? fmtMoneyShort(k.value, cur) : k.format === 'pct' ? k.value + '%' : fmtNum(k.value);
+            return '<div class="gen-kpi"><div class="gen-kpi-l">' + esc(es ? k.label_es : k.label_en) + '</div><div class="gen-kpi-v tabular">' + esc(val) + '</div></div>';
+          }).join('');
+          return '<div class="gen-block"><h3>' + esc(blk.title) + '</h3><div class="matrix-sub" style="margin-top:0;">' + esc(blk.subtitle) + '</div><p class="gen-brief">' + esc(blk.executive_brief) + '</p><div class="gen-kpi-row">' + kpis + '</div></div>';
+        }
+        if (blk.type === 'revenue_vs_spending') {
+          const qs = (blk.quarters || []).map((q) =>
+            '<span class="origin-pill"><strong>' + esc(es ? q.label_es : q.label_en) + '</strong> <span>· +' + esc(fmtMoneyShort(q.inflow_total, cur)) + ' (Predial: ' + esc(fmtMoneyShort(q.inflow_direct_tax, cur)) + ')</span></span>'
+          ).join('');
+          return '<div class="gen-block"><h4>' + (es ? 'Recaudo Oficial (CUIPO) vs. Gasto Contratado' : 'Official Revenue vs. Contracted Spend') + '</h4>' +
+            '<div class="gen-brief" style="margin-top:0;">Recaudado (' + esc(blk.cutoff_label) + '): <strong>' + esc(fmtMoney(blk.total_recaudo, cur)) + '</strong> · Contratado: <strong>' + esc(fmtMoney(blk.total_contracted, cur)) + '</strong> · Pagado reportado: <strong>' + esc(fmtMoney(blk.total_paid, cur)) + '</strong></div>' +
+            '<div class="origin-strip">' + qs + '</div></div>';
+        }
+        if (blk.type === 'gov_vs_foundation') {
+          const benches = blk.benchmarks || [];
+          const benchHtml = benches.length
+            ? benches.map((b) =>
+                '<div class="bench-card"><strong>' + esc(b.org_name) + '</strong> ' + (b.verified ? '✅' : '· <em>Aporte ciudadano</em>') + '<br/>' +
+                  'Presupuesto: <strong class="tabular">' + esc(fmtMoneyShort(b.monthly_budget, b.currency)) + '/mes</strong> · Atiende: <strong>' + esc(fmtNum(b.units_served_monthly)) + ' ' + esc(b.unit_label) + '</strong> · Costo unitario: <strong class="tabular">' + esc(fmtMoney(b.unit_cost, b.currency)) + '</strong> · Salarios admin: <strong>' + esc(fmtMoneyShort(b.admin_salary_monthly, b.currency)) + '</strong> (' + b.volunteer_count + ' vol.)' +
+                  (b.evidence_url ? ' · <a href="' + esc(b.evidence_url) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700;">Evidencia</a>' : '') +
+                '</div>'
+              ).join('')
+            : '<div class="matrix-sub" style="margin-top:0;">' + (es ? 'Aún no hay fichas de fundaciones locales registradas para esta zona. Usa el botón <strong>Roles</strong> arriba para publicar datos reales de una fundación (ej. $0 salarios voluntarios) y compararlos aquí.' : 'No local nonprofit benchmarks submitted yet for this zone. Tap <strong>Roles</strong> above to publish verified local nonprofit numbers.') + '</div>';
+          return '<div class="gen-block"><h4>' + (es ? 'Sector Público vs. Fundaciones / Sociedad Civil' : 'Public Spend vs. Local Nonprofits') + '</h4>' +
+            '<div class="gen-brief" style="margin-top:0;">' + (es ? 'Gasto público mensual promedio estimado en esta categoría: ' : 'Estimated public monthly spend in this category: ') + '<strong class="tabular">' + esc(fmtMoney(blk.public_monthly_estimate, cur)) + (es ? '/mes' : '/mo') + '</strong> (' + blk.months_basis + ' meses)</div>' +
+            benchHtml + '</div>';
+        }
+        if (blk.type === 'key_findings' && blk.items?.length) {
+          return '<div class="gen-block"><h4>' + (es ? 'Hallazgos Verificados (Datos Oficiales)' : 'Verified Findings') + '</h4><ul class="gen-list">' + blk.items.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
+        }
+        if (blk.type === 'oversight_questions' && blk.items?.length) {
+          return '<div class="gen-block"><h4>' + (es ? 'Preguntas de Veeduría / Derecho de Petición' : 'Civic Oversight Questions') + '</h4><ul class="gen-list">' + blk.items.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
+        }
+        if (blk.type === 'source_citations' && blk.sources?.length) {
+          return '<div class="gen-block"><h4>' + (es ? 'Fuentes Oficiales Consultadas por el Agente' : 'Official Sources Queried') + '</h4><div class="origin-strip">' +
+            blk.sources.map((s) => '<a class="origin-pill" href="' + esc(s.url) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700;">' + esc(s.name) + ' ↗</a>').join('') +
+            '</div></div>';
+        }
+        return '';
+      }).join('') + '</div>';
+    }
+
+    function renderLivingStudio() {
+      const badge = document.getElementById('ls-ver-badge');
+      const canvas = document.getElementById('ls-canvas');
+      const comm = document.getElementById('ls-community');
+      const buildBtn = document.getElementById('ls-build-btn');
+      const es = isEs();
+      const page = state.livingPage;
+
+      if (page && page.blueprint) {
+        badge.textContent = 'v' + page.active_version + ' · ' + (page.interest_count || 1) + (es ? ' iter.' : ' builds');
+        buildBtn.textContent = es ? '✨ Evolucionar' : '✨ Evolve';
+        const verBtns = (page.versions || []).length > 1
+          ? '<div class="origin-strip" style="margin-top:8px;">' + page.versions.slice(0, 6).map((v) =>
+              '<button type="button" class="ls-starter-chip" data-ver="' + v.version + '" style="' + (v.version === page.active_version ? 'border-color:var(--accent);color:var(--accent);' : '') + '">v' + v.version + '</button>'
+            ).join('') + '</div>'
+          : '';
+        canvas.innerHTML = verBtns + renderGenerativeBlocks(page.blueprint);
+        canvas.querySelectorAll('[data-ver]').forEach((b) => {
+          b.addEventListener('click', () => loadLivingPage(Number(b.dataset.ver)));
+        });
+      } else {
+        badge.textContent = es ? 'Sin construir aún' : 'Not built yet';
+        buildBtn.textContent = es ? '✨ Construir' : '✨ Build Page';
+        canvas.innerHTML = '<div class="matrix-sub">' + (es
+          ? 'Esta zona (' + esc(state.displayPlace) + ' · ' + esc(state.period) + ') todavía no tiene una Página Viva construida por el Agente IA. Elige una sugerencia o escribe qué quieres aclarar y el agente consultará SECOP II + CUIPO para construirla ahora.'
+          : 'No AI-constructed Living Page exists for ' + esc(state.displayPlace) + ' yet. Pick a starter or type what you want investigated and the agent will build it live from official data.') + '</div>';
+      }
+
+      const openReqs = (state.livingRequests || []).filter((r) => r.status === 'open');
+      comm.innerHTML =
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+          '<span style="font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;">' + (es ? 'Evolución Comunitaria (' + openReqs.length + ' pendientes)' : 'Community Requests (' + openReqs.length + ' open)') + '</span>' +
+          '<button type="button" class="ls-starter-chip" id="open-bench-shortcut">+ ' + (es ? 'Aportar datos de Fundación' : 'Add Nonprofit Data') + '</button>' +
+        '</div>' +
+        '<form id="comm-req-form" class="ls-prompt-row" style="margin-top:6px;">' +
+          '<input id="comm-req-input" class="ls-prompt-input" placeholder="' + (es ? 'Propón qué más debe investigar el agente en ' + esc(state.displayPlace) + '…' : 'Propose what the agent should investigate next…') + '" />' +
+          '<button type="submit" class="ls-starter-chip" style="padding:7px 11px;font-weight:800;">' + (es ? 'Proponer' : 'Submit') + '</button>' +
+        '</form>' +
+        (openReqs.length
+          ? '<div class="comm-req-list">' + openReqs.slice(0, 5).map((r) =>
+              '<div class="comm-req">' +
+                '<div><strong>' + esc(r.prompt) + '</strong> <span style="color:var(--muted);">· ' + esc(r.author_role) + '</span></div>' +
+                '<button type="button" class="comm-vote-btn tabular" data-vote="' + r.id + '">▲ ' + r.votes + '</button>' +
+              '</div>'
+            ).join('') + '</div>'
+          : '');
+
+      document.getElementById('open-bench-shortcut')?.addEventListener('click', () => openModal('roles-modal'));
+      document.getElementById('comm-req-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('comm-req-input');
+        const txt = inp.value.trim();
+        if (!txt) return;
+        inp.value = '';
+        try {
+          const res = await fetch('/api/requests', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ country: state.country, place: state.place, topic: state.topic, period: state.period, prompt: txt, author_role: state.role }),
+          });
+          if (res.ok) {
+            toast(es ? 'Solicitud agregada a la cola comunitaria' : 'Request added to community queue');
+            loadLivingPage();
+          }
+        } catch {}
+      });
+      comm.querySelectorAll('[data-vote]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          b.disabled = true;
+          try {
+            await fetch('/api/requests/' + b.dataset.vote + '/vote', { method: 'POST' });
+            loadLivingPage();
+          } catch {}
+        });
+      });
+    }
+
+    async function loadLivingPage(version = null) {
+      try {
+        const params = new URLSearchParams({ country: state.country, place: state.place, topic: state.topic, period: state.period });
+        if (version) params.set('version', String(version));
+        const res = await fetch('/api/page?' + params.toString());
+        const data = await res.json();
+        if (res.ok) {
+          state.livingPage = data.page || null;
+          state.livingRequests = data.requests || [];
+          state.livingBenchmarks = data.benchmarks || [];
+          renderLivingStudio();
+        }
+      } catch {}
+    }
+
+    async function triggerAgentBuild(goalText) {
+      const btn = document.getElementById('ls-build-btn');
+      const canvas = document.getElementById('ls-canvas');
+      const es = isEs();
+      btn.disabled = true;
+      canvas.innerHTML = '<div class="gen-block" style="margin-top:10px;"><div class="matrix-sub" style="margin:0;">' + (es
+        ? '⚙️ <strong>Agente Cívico trabajando:</strong> 1) Consultando SECOP II + CUIPO oficial de ' + esc(state.displayPlace) + ' → 2) Analizando eficiencia y salarios OPS → 3) Ensamblando Página Viva y guardando versión en D1…'
+        : '⚙️ <strong>Civic Agent building:</strong> 1) Querying official open data for ' + esc(state.displayPlace) + ' → 2) Analyzing spend efficiency → 3) Publishing Living Page to D1…') + '</div></div>';
+      try {
+        const res = await fetch('/api/agent/build', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            country: state.country,
+            place: state.place,
+            topic: state.topic,
+            period: state.period,
+            q: state.q,
+            goal: goalText || '',
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Build failed');
+        state.livingPage = data.page;
+        state.livingRequests = data.requests || [];
+        state.livingBenchmarks = data.benchmarks || [];
+        renderLivingStudio();
+        toast((es ? 'Página Viva publicada: v' : 'Living Page published: v') + (data.page?.active_version || 1));
+      } catch (err) {
+        canvas.innerHTML = '<div class="matrix-sub" style="color:var(--danger);">' + esc(err.message) + '</div>';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      const next = state.theme === 'dark' ? 'light' : 'dark';
+      setTheme(next, true);
+      toast((isEs() ? 'Tema: ' : 'Theme: ') + (next === 'dark' ? (isEs() ? 'Oscuro' : 'Dark') : (isEs() ? 'Claro' : 'Light')));
+    });
+
+    document.getElementById('roles-trigger').addEventListener('click', () => {
+      document.getElementById('role-select').value = state.role;
+      openModal('roles-modal');
+    });
+    document.getElementById('roles-modal-close').addEventListener('click', () => closeModal('roles-modal'));
+    document.getElementById('role-select').addEventListener('change', (e) => {
+      state.role = e.target.value;
+      try { localStorage.setItem(ROLE_KEY, state.role); } catch {}
+      toast((isEs() ? 'Rol activo: ' : 'Active role: ') + state.role);
+    });
+
+    document.getElementById('bench-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('bf-submit');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/benchmarks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            country: state.country,
+            place: state.place,
+            topic: state.topic === 'all' ? 'bienestar-animal' : state.topic,
+            period: state.period,
+            currency: state.currency,
+            org_name: document.getElementById('bf-org').value,
+            monthly_budget: Number(document.getElementById('bf-budget').value) || 0,
+            units_served_monthly: Number(document.getElementById('bf-units').value) || 1,
+            unit_label: state.topic === 'bienestar-animal' || state.topic === 'all' ? 'animales/mes' : 'beneficiarios/mes',
+            admin_salary_monthly: Number(document.getElementById('bf-salary').value) || 0,
+            volunteer_count: Number(document.getElementById('bf-volunteers').value) || 0,
+            evidence_url: document.getElementById('bf-url').value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error saving benchmark');
+        closeModal('roles-modal');
+        document.getElementById('bf-org').value = '';
+        toast(isEs() ? 'Ficha de fundación guardada — evoluciona la página para verla integrada' : 'Nonprofit benchmark saved');
+        loadLivingPage();
+      } catch (err) {
+        toast(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('ls-build-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      triggerAgentBuild(document.getElementById('ls-goal-input').value.trim());
+    });
+
+    document.querySelectorAll('#ls-starters .ls-starter-chip').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.getElementById('ls-goal-input').value = b.dataset.goal || '';
+        triggerAgentBuild(b.dataset.goal || '');
+      });
+    });
+
+    document.getElementById('ls-toggle-btn').addEventListener('click', () => {
+      state.livingOpen = !state.livingOpen;
+      document.getElementById('ls-body').style.display = state.livingOpen ? 'block' : 'none';
+      document.getElementById('ls-toggle-btn').setAttribute('aria-expanded', String(state.livingOpen));
+      document.getElementById('ls-toggle-btn').textContent = state.livingOpen ? (isEs() ? 'Ocultar ▴' : 'Hide ▴') : (isEs() ? 'Mostrar ▾' : 'Show ▾');
     });
 
     document.querySelectorAll('#period-bar .period-btn').forEach((b) => {
       b.addEventListener('click', () => {
         state.period = b.dataset.period;
         state.overviewKey = '';
+        state.revenueKey = '';
         updateTopicTabLabels();
         syncUrl();
+        loadLivingPage();
         loadOverview();
+        loadRevenue();
         loadCivic({ append: false });
       });
     });
@@ -2710,7 +3403,7 @@ export function renderCivicHtml({
     });
     document.getElementById('space-modal-close').addEventListener('click', () => closeModal('space-modal'));
     document.getElementById('audit-modal-close').addEventListener('click', () => closeModal('audit-modal'));
-    ['space-modal', 'audit-modal'].forEach((id) => {
+    ['space-modal', 'audit-modal', 'roles-modal'].forEach((id) => {
       document.getElementById(id).addEventListener('click', (e) => {
         if (e.target.id === id) closeModal(id);
       });
@@ -2757,12 +3450,27 @@ export function renderCivicHtml({
         try { initialDesign = localStorage.getItem(DESIGN_KEY) || 'x'; } catch { initialDesign = 'x'; }
       }
       if (!VALID_DESIGNS.includes(initialDesign)) initialDesign = 'x';
+
+      let initialTheme = INITIAL.theme;
+      if (!VALID_THEMES.includes(initialTheme)) {
+        try { initialTheme = localStorage.getItem(THEME_KEY) || 'light'; } catch { initialTheme = 'light'; }
+      }
+      if (!VALID_THEMES.includes(initialTheme)) initialTheme = 'light';
+
+      try {
+        const savedRole = localStorage.getItem(ROLE_KEY);
+        if (savedRole) state.role = savedRole;
+      } catch {}
+
       document.getElementById('sort-select').value = state.sort;
       renderQuickPlaces();
       updateTopicTabLabels();
       updateActiveFilterBar();
       setDesign(initialDesign, false);
+      setTheme(initialTheme, false);
+      loadLivingPage();
       loadOverview();
+      loadRevenue();
       loadCivic({ append: false });
     })();
   </script>

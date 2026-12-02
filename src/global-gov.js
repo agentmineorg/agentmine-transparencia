@@ -147,6 +147,8 @@ export function parseCivicRoute(pathname = '/', searchParams = new URLSearchPara
   const q = (searchParams.get('q') || '').trim();
   const sort = (searchParams.get('sort') || 'date_desc').trim();
   const design = (searchParams.get('design') || '').trim().toLowerCase();
+  const themeParam = (searchParams.get('theme') || '').trim().toLowerCase();
+  const theme = themeParam === 'light' || themeParam === 'dark' ? themeParam : '';
   const lensParam = (searchParams.get('lens') || '').trim();
   const period = normalizePeriod(searchParams.get('period') || '2026');
 
@@ -161,6 +163,7 @@ export function parseCivicRoute(pathname = '/', searchParams = new URLSearchPara
       sort,
       period,
       design,
+      theme,
       canonicalPath: '/',
       displayPlace: 'Popayán',
       countryName: 'Colombia',
@@ -183,6 +186,7 @@ export function parseCivicRoute(pathname = '/', searchParams = new URLSearchPara
       sort,
       period,
       design,
+      theme,
       canonicalPath: `/co/${first}`,
       displayPlace: CO_CITY_LABELS[first],
       countryName: 'Colombia',
@@ -201,6 +205,7 @@ export function parseCivicRoute(pathname = '/', searchParams = new URLSearchPara
       sort,
       period,
       design,
+      theme,
       canonicalPath: `/us/${first}`,
       displayPlace: US_PLACES[first].label,
       countryName: 'United States',
@@ -240,6 +245,7 @@ export function parseCivicRoute(pathname = '/', searchParams = new URLSearchPara
     sort,
     period,
     design,
+    theme,
     canonicalPath,
     displayPlace,
     countryName: meta.name,
